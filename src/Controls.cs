@@ -209,6 +209,8 @@ namespace SquadTunes
         public Func<ProgramInfo, string> Note;
         public Func<ProgramInfo, Color> NoteInk;
         public Action<ProgramInfo> Switched;
+        public Func<ProgramInfo, bool> HasHelp; // draws a "?" that opens help for this program
+        public Action<ProgramInfo> Help;
         public string EmptyText = "";
         int hover = -1;
 
@@ -227,12 +229,17 @@ namespace SquadTunes
             if (old >= 0 && old < Items.Count) Invalidate(GetItemRectangle(old));
             if (i >= 0) Invalidate(GetItemRectangle(i));
         }
-        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) Switch(At(e.Location)); }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button != MouseButtons.Left) return; int i = At(e.Location); if (i >= 0 && Asks(i) && HelpBox(GetItemRectangle(i)).Contains(e.Location)) Help((ProgramInfo)Items[i]); else Switch(i); }
+        bool Asks(int i) { return HasHelp != null && HasHelp((ProgramInfo)Items[i]); }
+        // The whole height is clickable, so that the small circle is easy to hit.
+        static int NoteWidth { get { return Look.Rtl ? 84 : 98; } } // "Not connected" is longer than the Hebrew text
+        static Rectangle HelpBox(Rectangle r) { int w = Look.S(30), x = Look.S(12 + 34 + 10 + NoteWidth); return new Rectangle(Look.Rtl ? r.X + x : r.Right - x - w, r.Y, w, r.Height); }
         protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); Hover(At(e.Location)); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hover(-1); }
         protected override void OnKeyDown(KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) { Switch(SelectedIndex); e.Handled = true; }
+            if (e.KeyCode == Keys.F1 && SelectedIndex >= 0 && Asks(SelectedIndex)) { Help((ProgramInfo)Items[SelectedIndex]); e.Handled = true; }
             base.OnKeyDown(e);
         }
         protected override void WndProc(ref Message m)
@@ -252,7 +259,7 @@ namespace SquadTunes
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var r = e.Bounds;
             if (on || e.Index == hover) Look.Fill(g, new RectangleF(r.X + Look.S(2), r.Y + 1, r.Width - Look.S(4), r.Height - 3), Look.S(8), on ? Look.Raised : Look.Line);
-            int icon = Look.S(22), pad = Look.S(12), sw = Look.S(34), sh = Look.S(18), note = Look.S(84);
+            int icon = Look.S(22), pad = Look.S(12), sw = Look.S(34), sh = Look.S(18), note = Look.S(NoteWidth);
             int ix = Look.Rtl ? r.Right - pad - icon : r.X + pad, iy = r.Y + (r.Height - icon) / 2 - 1;
             Image img = IconOf == null ? null : IconOf(p);
             if (img != null) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(img, ix, iy, icon, icon); }
@@ -267,6 +274,12 @@ namespace SquadTunes
             var f = Look.Flags(false) & ~TextFormatFlags.Right;
             if (!Look.Rtl) f |= TextFormatFlags.Right;
             if (Note != null) TextRenderer.DrawText(g, Note(p), Font, new Rectangle(nx, r.Y, note, r.Height - 2), NoteInk == null ? Look.Dim : NoteInk(p), f);
+            if (Asks(e.Index))
+            {
+                var box = HelpBox(r); int d = Look.S(20); note += box.Width; if (!Look.Rtl) nx -= box.Width;
+                var circle = new Rectangle(box.X + (box.Width - d) / 2, r.Y + (r.Height - d) / 2 - 1, d, d);
+                Look.Fill(g, circle, d / 2f, Look.Line); TextRenderer.DrawText(g, "?", Font, circle, NoteInk == null ? Look.Text : NoteInk(p), Look.Flags(true));
+            }
             int left = Look.Rtl ? nx + note + Look.S(4) : ix + icon + pad, right = Look.Rtl ? ix - pad : nx - Look.S(4);
             TextRenderer.DrawText(g, p.Name, Font, new Rectangle(left, r.Y, right - left, r.Height - 2), Look.Text, Look.Flags(false));
             if ((e.State & DrawItemState.Selected) != 0 && Focused && ShowFocusCues)

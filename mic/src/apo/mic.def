@@ -1,0 +1,4 @@
+LIBRARY squadtunes_mic
+EXPORTS
+    DllCanUnloadNow     PRIVATE
+    DllGetClassObject   PRIVATE

@@ -158,6 +158,13 @@ namespace SquadTunes
         // Status for the window.
         public volatile bool CableFound, ProgramFound, MicWorking, OutputWorking;
         public volatile bool Checked, SpeakerIsCable;
+        // True when the component is installed in the user's own microphone. Then no other device is opened or changed.
+        // InMicBlocked: with it the microphone cannot be opened by any program, so it has to be removed.
+        // InMicMoved: the user changed to a microphone that does not have the component yet.
+        public volatile bool InMic, InMicSilent, InMicBlocked, InMicMoved;
+        string checkedMic;
+        MicLink link;
+        int silent;
 
         // Tests receive the mix here instead of a virtual microphone.
         internal Action<float[], int> TestSink = null;
@@ -166,6 +173,8 @@ namespace SquadTunes
         internal volatile string LastError;
 
         // Voice programs using a microphone right now: true when it is ours.
+        public volatile string[] GamesListening = new string[0]; // games that use a microphone now
+        readonly Dictionary<string, bool> kinds = new Dictionary<string, bool>();
         public volatile Dictionary<string, bool> Listening = new Dictionary<string, bool>();
 
         const int MaxFrames = 4096;
@@ -215,7 +224,7 @@ namespace SquadTunes
                 try
                 {
                     bool broken = (output != null && output.Faulted) || (mic != null && mic.Faulted);
-                    if (++devicesAge >= (Relaxed && calm >= 10 ? 2 : 3) || broken || Targets != connectedTargets) { devicesAge = 0; FindDevices(out cable, out microphone); }
+                    if (++devicesAge >= (Relaxed && calm >= 10 ? 1 : 3) || broken || Targets != connectedTargets) { devicesAge = 0; FindDevices(out cable, out microphone); }
                     KeepOutput(cable);
                     KeepMic(CableFound ? microphone : null);
                     KeepApps();
@@ -232,6 +241,7 @@ namespace SquadTunes
             // Friends' programs get the real microphone back before the cable goes silent.
             try { if (routes.Pending) routes.Close(new ProcessTree()); } catch (COMException) { } catch (InvalidCastException) { }
             StopAll();
+            if (link != null) link.Dispose();
             try { quiet.Restore(null, null); } catch (COMException) { }
             if (mic != null) mic.Dispose();
             if (output != null) output.Dispose();
@@ -253,25 +263,23 @@ namespace SquadTunes
                 // Newer versions also add "CABLE In 16ch"; the normal stereo input is the right one.
                 if (IsCable(name) && (cable == null || name.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase))) d.GetId(out cable);
             }
-            CableFound = cable != null || TestSink != null;
+            if (link != null && !MicLink.Installed) { link.Dispose(); link = null; }
+            if (link == null && TestSink == null) link = MicLink.Open();
+            InMic = link != null;
+            if (InMic) cable = null; // programs that were moved to the cable get their own microphone back
+            CableFound = cable != null || TestSink != null || InMic;
             ConnectVoice(cable);
             if (KeepDevices) ProtectDevices(all);
             IMMDevice speaker;
             SpeakerIsCable = all.GetDefaultAudioEndpoint(Wasapi.Render, 0, out speaker) == 0 && IsCable(Wasapi.FriendlyName(speaker));
 
-            microphone = null;
-            var mics = Microphones();
-            foreach (var m in mics) if (m.Id == MicId) microphone = m.Id;
-            if (microphone != null) return;
-            IMMDevice preferred;
-            if (all.GetDefaultAudioEndpoint(Wasapi.Capture, 2, out preferred) == 0)
-            {
-                string id;
-                preferred.GetId(out id);
-                foreach (var m in mics) if (m.Id == id) microphone = id;
-            }
-            if (microphone == null && mics.Count > 0) microphone = mics[0].Id; // the default is our own cable: pick a real one
+            microphone = RealMicrophone(InMic ? "" : MicId); // always the one the computer uses now
+            InMicMoved = InMic && !TestWithoutMic && microphone != null && !MicLink.IsIn(microphone);
+            if (!InMic) { InMicBlocked = false; checkedMic = null; }
+            else if (!TestWithoutMic && microphone != null && (InMicBlocked || microphone != checkedMic)) { checkedMic = microphone; InMicBlocked = Blocked(all, microphone); }
         }
+
+        readonly Dictionary<string, int> waiting = new Dictionary<string, int>(); // checks since a chosen program should have moved
 
         void ConnectVoice(string cable)
         {
@@ -286,10 +294,18 @@ namespace SquadTunes
                 if (exe == null || exe == "squadtunes.exe") continue;
                 bool ours;
                 listening.TryGetValue(exe, out ours);
-                listening[exe] = ours || s.OnCable;
+                listening[exe] = ours || s.OnCable != InMic;
+                if (!kinds.ContainsKey(exe)) kinds[exe] = Games.IsGame(s.Id);
             }
+            var games = new List<string>();
+            foreach (string exe in listening.Keys) if (kinds[exe]) games.Add(exe);
+            GamesListening = games.ToArray();
             Listening = listening;
+            // Somebody records from the microphone, but the component gives no sign of life: Windows did not load it.
+            silent = InMic && listening.ContainsValue(true) && !link.InUse ? silent + 1 : 0;
+            InMicSilent = silent >= 3;
             if (TestWithoutRoutes) return;
+            if (InMic) { if (routes.Pending) routes.Apply(tree, new string[0], null); return; }
             if (cable != null)
             {
                 IMMDeviceCollection list;
@@ -300,6 +316,15 @@ namespace SquadTunes
             }
             string[] wanted = Settings.Split(Targets);
             if (wanted.Length > 0 || routes.Pending) routes.Apply(tree, wanted, output);
+            foreach (string exe in wanted)
+            {
+                bool ours;
+                if (!listening.TryGetValue(exe, out ours) || ours) { waiting.Remove(exe); continue; }
+                int n;
+                waiting.TryGetValue(exe, out n);
+                waiting[exe] = ++n;
+                if (n == 2 || n == 4 || n == 8) routes.Remind(tree, exe, output);
+            }
         }
 
         void ProtectDevices(IMMDeviceEnumerator all)
@@ -329,6 +354,36 @@ namespace SquadTunes
                     if (restore != null) DefaultDevice.Set(restore, role);
                 }
             }
+        }
+
+        // Asks Windows to prepare the microphone, without recording from it.
+        static bool Blocked(IMMDeviceEnumerator all, string id)
+        {
+            IMMDevice d;
+            if (all.GetDevice(id, out d) != 0) return false;
+            using (var ready = new AutoResetEvent(false))
+            {
+                IAudioClient client = null;
+                try { client = Wasapi.OpenDevice(d, 2, ready); return false; }
+                catch (COMException e) { return IsGraphError(e.ErrorCode); }
+                catch (NotImplementedException e) { return IsGraphError(e.HResult); }
+                finally { if (client != null) Marshal.ReleaseComObject(client); }
+            }
+        }
+
+        // 0x887C....: the audio engine could not build its chain of effects. A microphone that is busy or unplugged gives other codes.
+        internal static bool IsGraphError(int code) { return (code >> 16 & 0xFFFF) == 0x887C; }
+
+        // The microphone that voice programs use: the chosen one, or the default of Windows. Null when there is none.
+        public static string RealMicrophone(string chosen)
+        {
+            var mics = Microphones();
+            foreach (var m in mics) if (m.Id == chosen) return m.Id;
+            IMMDevice d;
+            string id = null;
+            if (Wasapi.CreateEnumerator().GetDefaultAudioEndpoint(Wasapi.Capture, 2, out d) == 0) d.GetId(out id);
+            foreach (var m in mics) if (m.Id == id) return id;
+            return mics.Count > 0 ? mics[0].Id : null;
         }
 
         // Installing the cable often makes it the main speaker, and then the user hears nothing.
@@ -384,14 +439,23 @@ namespace SquadTunes
                 return;
             }
             if (output != null && (output.Faulted || outputId != cable)) { output.Dispose(); output = null; }
+            if (InMic)
+            {
+                // Also for a moment after sharing stops, so the music fades out instead of being cut.
+                if ((Broadcasting && ProgramFound) || tape != null) link.Start(Fill); else if (!Mixer.MusicOn && Mixer.MusicLevel < 0.001f) link.Stop();
+                OutputWorking = true;
+                return;
+            }
             if (output == null && cable != null) { outputId = cable; output = new RenderStream(cable, Fill) { Failed = Wake }; output.Start(); }
             OutputWorking = output != null && !output.Faulted;
         }
 
         void KeepMic(string id)
         {
-            if (TestWithoutMic) return;
+            if (InMic) id = null; // the voice goes straight from the microphone to the programs
             if (mic != null && (mic.Faulted || micId != id)) { mic.Dispose(); mic = null; }
+            if (InMic) { MicWorking = true; return; }
+            if (TestWithoutMic) return;
             if (mic == null && id != null)
             {
                 micId = id;

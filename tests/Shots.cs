@@ -50,7 +50,8 @@ static class Shots
         Call(f, "InstallUpdate"); Pump(6000); Console.WriteLine("update button: " + ((Control)Field(f, "updateButton")).Text); Save(f, "9-checked");
         f.GetType().GetField("update", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(f, new Updater.Release { Version = new Version(9, 9, 9), Sha256 = "" }); Call(f, "ShowUpdate", new object[] { null }); Pump(300); Save(f, "10-update"); // pretend: not installed
         f.GetType().GetField("update", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(f, null);
-        set.English = true; Call(f, "Build"); Pump(300); Save(f, "5-options-en"); Call(f, "Page", Field(f, "main")); Pump(2500); Save(f, "6-live-en");
+        Call(f, "Page", Field(f, "help")); Pump(2500); Save(f, "11-help"); Call(f, "ShowFix", "robloxplayerbeta.exe"); Pump(300); Save(f, "13-fix"); Call(f, "Page", Field(f, "options"));
+        set.English = true; Call(f, "Build"); Pump(300); Save(f, "5-options-en"); Call(f, "Page", Field(f, "help")); Pump(1500); Save(f, "12-help-en"); Call(f, "Page", Field(f, "main")); Pump(2500); Save(f, "6-live-en");
         var p = Process.GetCurrentProcess();
         var v = p.TotalProcessorTime; Pump(5000); p.Refresh(); Console.WriteLine("open behind a game: cpu {0:F3}%", (p.TotalProcessorTime - v).TotalSeconds / 5 / Environment.ProcessorCount * 100);
         ShowWindow(f.Handle, 0); Pump(1000);

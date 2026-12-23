@@ -99,6 +99,8 @@ static class Tests
         Check("shortcut: fires once per press", w.Step(0, true, false, 5060) && !w.Step(0, true, false, 5090) && !w.Step(0, true, false, 9000), "");
         Check("shortcut: volume repeats while held", w.Step(1, true, true, 5060) && !w.Step(1, true, true, 5300) && w.Step(1, true, true, 5470) && !w.Step(1, true, true, 5500) && w.Step(1, true, true, 5570), "");
         Check("shortcut: single keys and mouse are only watched", KeyWatcher.MustWatch(0x4D) && KeyWatcher.MustWatch(5) && KeyWatcher.MustWatch(0x20005) && !KeyWatcher.MustWatch(0x60024) && !KeyWatcher.MustWatch(0), "");
+        Check("games: known by their folder", Games.IsGame(@"D:\SteamLibrary\steamapps\common\Game\cs2.exe") && Games.IsGame(@"C:\Users\me\AppData\Local\Roblox\Versions\v1\RobloxPlayerBeta.exe") && Games.IsGame(@"C:\Riot Games\VALORANT\live\VALORANT.exe"), "");
+        Check("games: browsers, calls and launchers are not games", !Games.IsGame(@"C:\Program Files\Google\Chrome\Application\chrome.exe") && !Games.IsGame(@"C:\Users\me\AppData\Roaming\Zoom\bin\Zoom.exe") && !Games.IsGame(@"C:\Program Files (x86)\Steam\steam.exe") && !Games.IsGame(@"C:\Program Files (x86)\Epic Games\Launcher\Portal\EpicGamesLauncher.exe") && !Games.IsGame(null), "");
         Check("shortcut: names", Settings.KeyText(5) == "Mouse 4" && Settings.KeyText(0x61) == "Num 1" && Settings.KeyText(0x4D) == "M" && Settings.KeyText(0x31) == "1" && Settings.KeyText(0x700BB) == "Ctrl + Alt + Shift + =", Settings.KeyText(0x700BB));
     }
     static void Lists()

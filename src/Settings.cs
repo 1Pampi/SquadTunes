@@ -13,10 +13,10 @@ namespace SquadTunes
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SquadTunes"); }
         }
 
-        public string Program = "", MicId = "", RemoteKey = "", Targets = "discord.exe;cs2.exe";
+        public string Program = "", MicId = "", RemoteKey = "", Known = "", Targets = "discord.exe;cs2.exe";
         public int X = int.MinValue, Y;
         public float MusicVolume = 0.5f;
-        public bool OnlyFriends, Duck = true, Cue = true, English, AutoBroadcast, HideOnClose = true, TipShown, InStartMenu = true, KeepDevices = true, Remote;
+        public bool OnlyFriends, Duck = true, Cue = true, English, AutoBroadcast, HideOnClose = true, TipShown, InStartMenu = true, KeepDevices = true, AutoConnect = true, Remote;
         public string[] Devices = new string[6];
         // Order: broadcast, who hears, louder, quieter.
         public readonly int[] Keys = DefaultKeys();
@@ -70,6 +70,8 @@ namespace SquadTunes
             TipShown = Flag(map, "tipShown", TipShown);
             InStartMenu = Flag(map, "startMenu", InStartMenu);
             KeepDevices = Flag(map, "keepDevices", KeepDevices);
+            AutoConnect = Flag(map, "autoConnect", AutoConnect);
+            if (map.TryGetValue("known", out v)) Known = v;
             Remote = Flag(map, "remote", Remote);
             if (map.TryGetValue("remoteKey", out v)) RemoteKey = v;
             for (int i = 0; i < Devices.Length; i++) if (map.TryGetValue("device" + i, out v) && v != "") Devices[i] = v;
@@ -86,7 +88,7 @@ namespace SquadTunes
             var lines = new List<string> {
                 "program=" + Program, "targets=" + Targets, "micId=" + MicId, "music=" + MusicVolume.ToString(c),
                 "onlyFriends=" + OnlyFriends, "duck=" + Duck, "cue=" + Cue, "english=" + English,
-                "autoBroadcast=" + AutoBroadcast, "hideOnClose=" + HideOnClose, "tipShown=" + TipShown, "startMenu=" + InStartMenu, "keepDevices=" + KeepDevices, "remote=" + Remote, "remoteKey=" + RemoteKey };
+                "autoBroadcast=" + AutoBroadcast, "hideOnClose=" + HideOnClose, "tipShown=" + TipShown, "startMenu=" + InStartMenu, "keepDevices=" + KeepDevices, "autoConnect=" + AutoConnect, "known=" + Known, "remote=" + Remote, "remoteKey=" + RemoteKey };
             if (X != int.MinValue) { lines.Add("x=" + X); lines.Add("y=" + Y); }
             for (int i = 0; i < Devices.Length; i++) lines.Add("device" + i + "=" + Devices[i]);
             for (int i = 0; i < Keys.Length; i++) lines.Add("key" + i + "=" + Keys[i]);

@@ -27,7 +27,9 @@ namespace SquadTunes
 
             var micCard = Put(options, new Card(), M, 78, Col, 50, 14, false);
             Put(micCard, new Label2 { Text = T("מיקרופון", "Microphone") }, 16, 9, 84, 30, 14, false);
-            var pick = Put(micCard, new FlatButton { AccessibleName = T("מיקרופון", "Microphone"), Text = MicName() }, 104, 8, 234, 33, 13, false);
+            // The user's own microphone is used as it is, so there is nothing to choose.
+            if (engine.InMic) Put(micCard, new Label2 { ForeColor = Look.Dim, Text = MicName() }, 104, 9, 234, 30, 13, false);
+            var pick = engine.InMic ? new FlatButton() : Put(micCard, new FlatButton { AccessibleName = T("מיקרופון", "Microphone"), Text = MicName() }, 104, 8, 234, 33, 13, false);
             pick.Click += delegate
             {
                 var menu = new ContextMenu { RightToLeft = RightToLeft };
@@ -41,7 +43,9 @@ namespace SquadTunes
             AddToggle(card, ref y, T("לפתוח יחד עם המחשב", "Open when the computer starts"), Autostart.Enabled, delegate(bool v) { Autostart.Enabled = v; });
             AddToggle(card, ref y, T("להופיע בתפריט התחל", "Show in the Start menu"), settings.InStartMenu, delegate(bool v) { settings.InStartMenu = v; StartMenu.Apply(v); });
             AddToggle(card, ref y, T("להתחיל לשדר לבד כשנפתח", "Start sharing when opened"), settings.AutoBroadcast, delegate(bool v) { settings.AutoBroadcast = v; });
+            AddToggle(card, ref y, T("לחבר משחקים חדשים לבד", "Connect new games by itself"), settings.AutoConnect, delegate(bool v) { settings.AutoConnect = v; });
             AddToggle(card, ref y, T("לשמור על האוזניות והמיקרופון", "Protect my headset and microphone"), settings.KeepDevices, delegate(bool v) { settings.KeepDevices = v; });
+            if (!engine.InMic) // needs to hear the microphone, which stays closed then
             AddToggle(card, ref y, T("להנמיך מוזיקה כשאני מדבר", "Lower music while I speak"), settings.Duck, delegate(bool v) { settings.Duck = v; });
             AddToggle(card, ref y, T("צליל קטן בלחיצה על קיצור", "Small sound for shortcuts"), settings.Cue, delegate(bool v) { settings.Cue = v; });
             AddToggle(card, ref y, T("כפתור הסגירה רק מסתיר", "Close button only hides"), settings.HideOnClose, delegate(bool v) { settings.HideOnClose = v; });
@@ -49,7 +53,9 @@ namespace SquadTunes
 
             var help = Put(options, new Card(), M, 448, Col, 90, 14, false);
             Put(help, new Label2 { Text = T("לא שומעים את המוזיקה?", "Friends can't hear the music?") }, 16, 8, Col - 32, 24, 14, true);
-            Put(help, new Label2 { Wrap = true, ForeColor = Look.Dim, Text = T(
+            Put(help, new Label2 { Wrap = true, ForeColor = Look.Dim, Text = engine.InMic ? T(
+                "בכל תוכנה השאר את המיקרופון הרגיל שלך. בדיסקורד כבה את Krisp. הוא חותך מוזיקה.",
+                "Keep your usual microphone in every program. In Discord turn off Krisp. It cuts music.") : T(
                 "בדיסקורד, בהגדרות הקול, בחר Default בתור התקן הקלט וכבה את Krisp. הוא חותך מוזיקה.",
                 "In Discord's voice settings choose Default as the input device and turn off Krisp. It cuts music.") }, 16, 34, Col - 32, 48, 13, false);
 
@@ -161,16 +167,58 @@ namespace SquadTunes
             ShowKeys();
 
             var credit = Put(options, new Card(), Second, 472, Col, 66, 14, false);
-            Put(credit, new Label2 { Wrap = true, ForeColor = Look.Dim, Text = T(
+            if (engine.InMic || MicSetup.Available)
+            {
+                Put(credit, new Label2 { Wrap = true, ForeColor = Look.Dim, Text = engine.InMic ? T("עובד על המיקרופון והאוזניות שלך. אין צורך בשום התקן נוסף.", "Works on your own microphone and headphones. No other device is needed.")
+                    : T("אפשר להכניס את המוזיקה ישר למיקרופון שלך, בלי התקן נוסף.", "Music can go straight into your own microphone, without another device.") }, 16, 13, 200, 44, 13, false);
+                bool install = !engine.InMic;
+                Put(credit, new FlatButton { Text = install ? T("להתקין", "Set up") : T("להסיר", "Remove") }, Col - 16 - 104, 15, 104, 36, 14, false).Click += delegate { SetupMic(install); };
+            }
+            else Put(credit, new Label2 { Wrap = true, ForeColor = Look.Dim, Text = T(
                 "המיקרופון הווירטואלי הוא VB-CABLE של VB-Audio. הוא מבוסס על תרומות, וכל תמיכה בהם מתקבלת בברכה.",
                 "The virtual microphone is VB-CABLE by VB-Audio. It is donationware, all participations are welcome.") }, 16, 13, Col - 32, 44, 13, false);
+            if (engine.InMic) return;
             var link = Put(options, new LinkLabel { Text = "www.vb-cable.com", LinkColor = Look.Text, ActiveLinkColor = Look.Live, TextAlign = ContentAlignment.MiddleCenter, LinkBehavior = LinkBehavior.HoverUnderline }, Second, 546, Col, 24, 13, false);
             link.LinkClicked += delegate { OpenUrl(CableUrl); };
         }
 
+        volatile bool settingUp;
+
+        // Everything that changes is said before Windows asks for permission.
+        void SetupMic(bool install)
+        {
+            if (settingUp) return;
+            string id = null;
+            try { id = Engine.RealMicrophone(""); } catch (COMException) { }
+            if (install && id == null) return;
+            string text = install ? T("המוזיקה תיכנס ישר למיקרופון שלך, וכל תוכנה שמשתמשת בו תשמע אותה.\n\n• Windows תבקש אישור מנהל.\n• כל השמע במחשב ייעצר לכמה שניות.\n• שיפור הקול של Windows (Voice Clarity) יכובה במיקרופון הזה.\n• בסוף נבדק שזה עובד. אם לא, הכול חוזר למה שהיה.\n\nאפשר להסיר בכל רגע. להמשיך?",
+                "Music will go straight into your microphone, for every program that uses it.\n\n• Windows will ask for an administrator.\n• All sound stops for a few seconds.\n• The Windows voice enhancement (Voice Clarity) is switched off for this microphone.\n• It is checked at the end. If it does not work, everything is put back.\n\nYou can remove it at any time. Continue?")
+                : T("להסיר את הרכיב ולהחזיר את המיקרופון בדיוק למה שהיה? השמע ייעצר לכמה שניות.", "Remove the component and put the microphone back exactly as it was? Sound stops for a few seconds.");
+            var rtl = Look.Rtl ? MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign : 0;
+            if (MessageBox.Show(this, text, "SquadTunes", MessageBoxButtons.OKCancel, MessageBoxIcon.None, MessageBoxDefaultButton.Button1, rtl) != DialogResult.OK) return;
+            settingUp = true; RefreshStatus();
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                var r = MicSetup.Ask(install, id);
+                engine.Wake();
+                Later(delegate
+                {
+                    settingUp = false; RefreshStatus();
+                    string end = r == MicSetup.Result.NotAllowed ? null
+                        : r == MicSetup.Result.Done ? install ? T("מוכן. השאר בכל המשחקים את המיקרופון הרגיל שלך. אם במשחק פתוח אין קול, פתח אותו מחדש.", "Done. Keep your usual microphone in every game. If an open game has no sound, reopen it.") : T("הוסר. המיקרופון חזר למה שהיה.", "Removed. The microphone is as it was.")
+                        : r == MicSetup.Result.Undone ? T("Windows לא הפעילה את הרכיב, אז החזרתי הכול למה שהיה.", "Windows did not run the component, so everything was put back.")
+                        : r == MicSetup.Result.Reboot ? T("כדי לסיים צריך להפעיל מחדש את המחשב.", "Restart the computer to finish.")
+                        : r == MicSetup.Result.Refused ? T("למיקרופון הזה כבר יש רכיב של היצרן, אז לא נגעתי בו.", "This microphone already has a component of its maker, so nothing was changed.")
+                        : T("זה לא הצליח.", "It did not work.");
+                    if (end != null) MessageBox.Show(this, end, "SquadTunes", MessageBoxButtons.OK, MessageBoxIcon.None, MessageBoxDefaultButton.Button1, rtl);
+                    Build();
+                });
+            });
+        }
+
         string MicName()
         {
-            try { foreach (var m in Engine.Microphones()) if (m.Id == settings.MicId) return m.Name; } catch (COMException) { }
+            try { string id = engine.InMic ? Engine.RealMicrophone("") : settings.MicId; foreach (var m in Engine.Microphones()) if (m.Id == id) return m.Name; } catch (COMException) { }
             return T("ברירת המחדל של Windows", "Windows default");
         }
 
@@ -183,9 +231,9 @@ namespace SquadTunes
 
         void AddToggle(Control parent, ref float y, string text, bool on, Action<bool> changed)
         {
-            var t = Put(parent, new Toggle { Text = text, Checked = on }, 12, y, Col - 24, 32, 14, false);
+            var t = Put(parent, new Toggle { Text = text, Checked = on }, 12, y, Col - 24, 31, 14, false);
             t.CheckedChanged += delegate { changed(t.Checked); Push(); };
-            y += 34.5f;
+            y += 31.5f;
         }
 
         // ---- shortcuts ----------------------------------------------------

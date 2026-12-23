@@ -1,0 +1,5 @@
+#define SOMIKE_FILE_DESCRIPTION "SquadTunes injector control (install, uninstall, status)"
+#define SOMIKE_INTERNAL_NAME "squadtunes-mic"
+#define SOMIKE_ORIGINAL_FILENAME "squadtunes-mic.exe"
+#define SOMIKE_FILE_TYPE VFT_APP
+#include "somike/common/version_info.rc.inc"

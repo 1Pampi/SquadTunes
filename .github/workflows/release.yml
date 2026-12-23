@@ -10,14 +10,25 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Build the microphone component
+        shell: pwsh
+        run: |
+          cmake -S mic -B build/component -A x64
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build/component --config Release --parallel
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory build/mic | Out-Null
+          Copy-Item build/component/bin/squadtunes_mic.dll, build/component/bin/squadtunes-mic.exe build/mic -ErrorAction Stop
       - name: Build
         shell: cmd
         run: build.cmd
       - name: Unit tests (runners have no sound card, so device tests run locally)
         shell: cmd
         run: |
-          %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /out:build\tests.exe src\Dsp.cs src\Settings.cs src\Shortcuts.cs src\DeviceGuard.cs tests\Tests.cs || exit /b 1
+          %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /out:build\tests.exe src\Dsp.cs src\Settings.cs src\Shortcuts.cs src\DeviceGuard.cs src\Games.cs tests\Tests.cs || exit /b 1
           build\tests.exe || exit /b 1
+          %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:build\setup-test.exe src\MicSetup.cs tests\SetupTest.cs || exit /b 1
+          build\setup-test.exe || exit /b 1
           %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /codepage:65001 /out:build\remote.exe src\Remote.cs src\Qr.cs tests\RemoteTest.cs || exit /b 1
           build\remote.exe || exit /b 1
           %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /out:build\update.exe src\Updater.cs tests\UpdateTest.cs || exit /b 1
@@ -29,6 +40,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $hash = (Get-FileHash build\SquadTunes.exe).Hash
-          "Windows 11. Install [VB-CABLE](https://vb-audio.com/Cable/) first, then run ``SquadTunes.exe`` and turn on Discord or your game in its window. See the README for the steps.`n`nWindows may warn about an unknown publisher because the file is not signed. It was built from this source by GitHub Actions.`n`nSHA-256: ``$hash``" | Out-File notes.md -Encoding utf8
-          gh release create $env:GITHUB_REF_NAME build\SquadTunes.exe --title "SquadTunes $env:GITHUB_REF_NAME" --notes-file notes.md
+          "Windows 11. Run ``SquadTunes.exe`` and press the setup button once. It works on the microphone and headphones you already use. See the README for the steps.`n`nWindows may warn about an unknown publisher because the file is not signed. It was built from this source by GitHub Actions.`n`nSHA-256: ``$hash``" | Out-File notes.md -Encoding utf8
+          gh release create $env:GITHUB_REF_NAME build\SquadTunes.exe mic\LICENSE-somike.txt --title "SquadTunes $env:GITHUB_REF_NAME" --notes-file notes.md
           if ($LASTEXITCODE) { exit 1 }

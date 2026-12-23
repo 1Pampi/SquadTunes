@@ -10,7 +10,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SquadTunes")]
 [assembly: AssemblyDescription("Share one program's sound with friends in voice chat")]
 [assembly: AssemblyProduct("SquadTunes")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.7.0.0")]
 
 namespace SquadTunes
 {
@@ -25,8 +25,9 @@ namespace SquadTunes
         internal static bool live;
 
         [STAThread]
-        static void Main(string[] args)
+        static int Main(string[] args)
         {
+            if (args.Length > 0 && (args[0] == MicSetup.InstallWord || args[0] == MicSetup.RemoveWord)) return MicSetup.Run(args);
             bool first;
             using (var once = new Mutex(true, "Local\\SquadTunes.Single", out first))
             {
@@ -34,7 +35,7 @@ namespace SquadTunes
                 {
                     // An older copy closes and makes room; the same version only shows its window.
                     PostMessageW(new IntPtr(0xFFFF), ShowMessage, new IntPtr(Number), IntPtr.Zero);
-                    try { if (!once.WaitOne(10000)) return; } catch (AbandonedMutexException) { }
+                    try { if (!once.WaitOne(10000)) return 0; } catch (AbandonedMutexException) { }
                 }
                 System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
                 Application.EnableVisualStyles();
@@ -53,6 +54,7 @@ namespace SquadTunes
                     Application.Run(new MainForm(settings, engine, Array.IndexOf(args, "--hidden") >= 0));
                 }
             }
+            return 0;
         }
     }
 

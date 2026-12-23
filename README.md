@@ -8,15 +8,22 @@
 
 בוחרים תוכנה אחת או יותר במחשב, והחברים שומעים אותן בשיחה הקולית ב־Discord, ב־CS2 או בכל משחק אחר. חינמי ובקוד פתוח, ל־Windows 11.
 
-**[⬇ הורדה ישירה של SquadTunes](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes.exe)** (קובץ אחד קטן, בלי התקנה)
+**[⬇ הורדה ישירה של SquadTunes](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes.exe)** (קובץ אחד קטן)
 
 ## התקנה
 
-1. מורידים את `VB-CABLE` מ־[vb-cable.com](https://vb-audio.com/Cable/), מחלצים, מריצים את `VBCABLE_Setup_x64.exe` כמנהל ומפעילים מחדש את המחשב.
-2. בודקים בהגדרות השמע של Windows שהרמקול והמיקרופון הראשיים הם עדיין שלכם ולא `CABLE`. ההתקנה נוטה לשנות אותם. SquadTunes מחזירה אותם לבד, ואפשר לכבות את זה באפשרויות. **לא מחליפים אוזניות או רמקול בשום מקום.**
-3. מורידים את [`SquadTunes.exe`](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes.exe) ופותחים. ייתכן ש־Windows יזהיר מפני מפרסם לא מוכר, כי הקובץ לא חתום. הוא נבנה מהקוד שכאן על ידי GitHub, וקוד האימות שלו מופיע בעמוד ההורדה.
-4. בחלון, תחת "איפה הם ישמעו אותך?", מדליקים את Discord או את המשחק. SquadTunes מחברת רק אותם, והמיקרופון הראשי של המחשב לא משתנה. אם כתוב "לא מחובר", בוחרים בתוכנה הזאת את המיקרופון `Default` או `CABLE Output`, או סוגרים ופותחים אותה. ב־CS2 עושים את זה בהגדרות השמע של המשחק.
-5. ב־Discord מכבים את סינון הרעשים (`Krisp`), את ביטול ההד ואת כיוון הרגישות האוטומטי, כי הם עלולים לחתוך מוזיקה.
+1. מורידים את [`SquadTunes.exe`](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes.exe) ופותחים. ייתכן ש־Windows יזהיר מפני מפרסם לא מוכר, כי הקובץ לא חתום. הוא נבנה מהקוד שכאן על ידי GitHub, וקוד האימות שלו מופיע בעמוד ההורדה.
+2. סוגרים משחקים ושיחות, לוחצים "להתקין במיקרופון שלי" ומאשרים ל־Windows. השמע נעצר לכמה שניות וחוזר. עושים את זה פעם אחת.
+3. ב־Discord ובמשחקים משאירים את המיקרופון הרגיל. **לא מחליפים אוזניות, רמקול או מיקרופון בשום מקום.**
+4. ב־Discord מכבים את סינון הרעשים (`Krisp`), את ביטול ההד ואת כיוון הרגישות האוטומטי, כי הם עלולים לחתוך מוזיקה.
+
+### מה ההתקנה משנה
+
+- מוסיפה רכיב שמע קטן למיקרופון שלכם. הוא מערבב את המוזיקה עם הקול, ולא נוצר שום התקן חדש ברשימות של Windows.
+- מדליקה למיקרופון הזה את "שיפורי שמע" ומכבה בו את `Voice Clarity`, כי Windows לא מפעילה את שניהם יחד.
+- אם הרכיב לא עובד, ההתקנה מבטלת את עצמה. "להסיר" באפשרויות מחזיר את ההגדרות הקודמות.
+- הרכיב לא חתום. במחשב עם `Smart App Control` פעיל, Windows תחסום אותו.
+- הרכיב רץ במנוע השמע של Windows ולא נוגע במשחקים, אבל אין הבטחה שכל מערכת נגד רמאות תקבל אותו.
 
 ## שימוש
 
@@ -36,10 +43,14 @@
 - השלט כבוי עד שמדליקים אותו, ובלי הקוד הסודי אי אפשר לשלוט. "קוד חדש" מנתק את כל הטלפונים. הדף אינו מוצפן, לכן כדאי להדליק אותו רק ברשת שסומכים עליה.
 - **שירים בבלוטות׳:** טלפון שכבר מחובר ל־Windows יכול לנגן דרך המחשב. בשלב הזה רק אתם שומעים את זה, והחברים עוד לא. צריך Windows 10 בגרסה 2004 ומעלה.
 
+## לא שומעים?
+
+לוחצים על "איך משתמשים?" בחלון. העמוד מראה בזמן אמת איזה שלב חסר.
+
 ## טוב לדעת
 
-- האפליקציה צריכה להישאר פתוחה, גם ליד השעון. ביציאה היא מחזירה לכל תוכנה את המיקרופון הרגיל שלה. אם אחת מהן כבר סגורה, SquadTunes משביתה את `CABLE Output` עד הפתיחה הבאה. אפשר להפעיל אותו גם בהגדרות השמע של Windows.
-- מי שבחר `CABLE Output` ידנית צריך להחזיר את המיקרופון הרגיל בעצמו אם SquadTunes סגורה.
+- האפליקציה צריכה להישאר פתוחה, גם ליד השעון, כדי שהמוזיקה תעבור. כשהיא סגורה, המיקרופון עובד כרגיל.
+- מי שעבר מגרסה ישנה כבר לא צריך את `VB-CABLE`, ואפשר להסיר אותו.
 - במשחקים עם "לחץ כדי לדבר", המוזיקה עוברת רק כשהמקש לחוץ.
 - המיקרופון שלכם נשמע תמיד, גם כשמשדרים מוזיקה. אין ב־SquadTunes כפתור שמכבה אותו.
 - "עוצמה אצלי" משנה רק את מה שאתם שומעים. השאירו את הנגן עצמו (למשל הפס של YouTube) על עוצמה מלאה, כי הנמכה בתוך הנגן מנמיכה גם לחברים. זו עוצמת התוכנה ב־Windows, ולכן היא נשארת כמו שבחרתם גם אחרי היציאה.
@@ -56,9 +67,9 @@
 
 ## English
 
-Share the sound of one program with your friends through any voice chat. Install [VB-CABLE](https://vb-audio.com/Cable/), run `SquadTunes.exe` from the [latest release](../../releases/latest), and turn on Discord or your game under "Where will they hear you?". Only those programs are connected to the cable; your default microphone never changes. English is available under Options.
+Share the sound of one program with your friends through any voice chat, on the microphone and headphones you already use. Run `SquadTunes.exe` from the [latest release](../../releases/latest), press the setup button once and approve it. A small audio effect is added to your own microphone; no virtual device is created and nothing has to be chosen in Discord or in the game. English is available under Options.
 
-**Build:** run `build.cmd`. It uses the compiler included with Windows; nothing to install. **Test:** `run-tests.cmd`, or `run-tests.cmd cable` with VB-CABLE installed.
+**Build:** run `build.cmd`. It uses the compiler included with Windows. The microphone component needs CMake and Visual Studio, see [mic/README.md](mic/README.md); without its files in `build\mic` the program falls back to VB-CABLE. **Test:** `run-tests.cmd`.
 
 | File | Role |
 |---|---|
@@ -66,7 +77,11 @@ Share the sound of one program with your friends through any voice chat. Install
 | `src/Dsp.cs` | Clock-drift buffer, mixer, ducking, limiter |
 | `src/Programs.cs` | Program list and "only friends" volume handling |
 | `src/Engine.cs` | Streams and automatic recovery |
-| `src/AppRoute.cs`, `src/Routes.cs` | Gives only the chosen voice programs the virtual microphone, and returns it |
+| `src/MicLink.cs`, `src/MicSetup.cs` | Sends the music to the component; installs and removes it |
+| `mic/` | The microphone component (C++) |
+| `src/AppRoute.cs`, `src/Routes.cs` | Only with VB-CABLE: gives chosen programs the virtual microphone, and returns it |
 | `src/MainForm*.cs`, `src/Controls.cs`, `src/Shortcuts.cs` | Window, tray, shortcuts |
 
-MIT license. The virtual microphone is VB-CABLE by VB-Audio (www.vb-cable.com). It is donationware, all participations are welcome. It is not included here.
+MIT license. The microphone component is based on [Somike](https://github.com/Eric-MR/somike) by Eric-MR and the Somike contributors, MIT license, see [mic/LICENSE-somike.txt](mic/LICENSE-somike.txt).
+
+VB-CABLE by VB-Audio (www.vb-cable.com) is optional donationware, all participations are welcome. It is not included here.

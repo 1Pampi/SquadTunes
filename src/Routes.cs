@@ -57,6 +57,15 @@ namespace SquadTunes
             Save();
         }
 
+        // An open program that did not react is told again that its microphone changed, so it does not have to be reopened.
+        public void Remind(ProcessTree tree, string exe, string cable)
+        {
+            var pids = Find(tree, exe);
+            if (cable == null || Current(pids) != cable) return;
+            Set(pids, "");
+            Set(pids, cable);
+        }
+
         // Called on exit. A closed program cannot be changed, so the virtual microphone itself is switched off until
         // the next start: Windows then gives every program the real microphone.
         public void Close(ProcessTree tree)
