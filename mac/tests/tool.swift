@@ -1,4 +1,5 @@
 // The test's pretend world: plays a tone into a device, records a device, measures a tone in a recording, sets the usual devices.
+import ApplicationServices
 import CoreAudio
 import Foundation
 
@@ -10,7 +11,22 @@ func run(_ d: Device, _ block: @escaping AudioDeviceIOBlock) {
     let code = AudioDeviceCreateIOProcIDWithBlock(&p, d.id, nil, block), go = AudioDeviceStart(d.id, p)
     if code != noErr || go != noErr { print("\(d.name): error \(code) \(go)"); exit(1) }
 }
+// What the window shows to a screen reader.
+func read(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil }
+func inside(_ e: AXUIElement) -> [AXUIElement] { read(e, "AXChildren") as? [AXUIElement] ?? [] }
+func words(_ e: AXUIElement) -> [String] { ["AXTitle", "AXDescription", "AXValue", "AXLabel"].compactMap { read(e, $0) as? String }.filter { !$0.isEmpty } }
+func everything(_ e: AXUIElement, _ depth: Int = 0) -> [AXUIElement] { depth > 40 ? [] : [e] + inside(e).flatMap { everything($0, depth + 1) } }
+func windows(_ pid: String) -> [AXUIElement] {
+    if !AXIsProcessTrusted() { print("error: no permission to read the window"); exit(1) }
+    return (read(AXUIElementCreateApplication(pid_t(pid) ?? 0), "AXWindows") as? [AXUIElement] ?? []).flatMap { everything($0) }
+}
 switch a[1] {
+case "texts": // process
+    print(windows(a[2]).flatMap(words).joined(separator: "|"))
+case "press": // process, the button's whole name
+    let buttons = windows(a[2]).filter { ["AXButton", "AXRadioButton", "AXCheckBox"].contains(read($0, "AXRole") as? String ?? "") }.map { ($0, everything($0).flatMap(words)) }
+    if let b = buttons.first(where: { $0.1.contains(a[3]) }) { print(AXUIElementPerformAction(b.0, "AXPress" as CFString) == .success ? "pressed" : "not pressed") }
+    else { print("no button \(a[3]) in: " + buttons.map { $0.1.joined(separator: "/") }.joined(separator: "; ").prefix(250)) }
 case "tone": // device frequency loudness seconds
     let d = device(a[2]), step = 2 * Double.pi * Double(a[3])! / d.rate, loud = Double(a[4])!
     let at = UnsafeMutablePointer<Double>.allocate(capacity: 1); at.pointee = 0

@@ -17,7 +17,7 @@ afconvert -f m4af -d aac "$T/beep.wav" "$T/beep.m4a"
 cp $W "$T/player"; $W usual "BlackHole 16ch" "BlackHole 64ch"
 $W tone "BlackHole 16ch" 700 0.1 120 & "$T/player" tone "BlackHole 64ch" 1000 0.2 120 &
 start en
-open -a "$PWD/$APP" "$T/beep.m4a"; sleep 3; picture editor; P1=$(press Save); sleep 1
+open -a "$PWD/$APP" "$T/beep.m4a"; sleep 3; picture editor; crashes; P1=$(press Save); sleep 1
 check "a music file gets onto the board" "$(grep -q '"name":"beep"' "$KEPT" && echo 1 || echo 0)" "$(cut -c1-120 "$KEPT")"
 ID=$(python3 -c "import json, sys; print(json.load(open(sys.argv[1]))[0]['id'])" "$KEPT")
 $W rec "BlackHole 2ch" "$T/friends.raw" 58 & R1=$!; $W rec "BlackHole 64ch" "$T/ears.raw" 58 & R2=$!; T0=$(now)

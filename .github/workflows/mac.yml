@@ -3,9 +3,6 @@ on:
   push:
     branches: [mac-app]
     paths: ['mac/**', '.github/workflows/mac.yml']
-concurrency:
-  group: mac
-  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -27,23 +24,23 @@ jobs:
           python3 mac/tests/report.py result out.txt
           exit $code
       - name: Picture missing
-        if: always() && matrix.os == 'macos-26'
+        if: always() && matrix.os == 'macos-15-intel'
         run: python3 mac/tests/report.py missing mac/build/missing.jpg
       - name: Picture sharing
-        if: always() && matrix.os == 'macos-26'
+        if: always() && matrix.os == 'macos-15-intel'
         run: python3 mac/tests/report.py sharing mac/build/sharing.jpg
       - name: Picture hebrew
-        if: always() && matrix.os == 'macos-26'
+        if: always() && matrix.os == 'macos-15-intel'
         run: python3 mac/tests/report.py hebrew mac/build/hebrew.jpg
       - name: Picture editor
-        if: always() && matrix.os == 'macos-26'
+        if: always() && matrix.os == 'macos-15-intel'
         run: python3 mac/tests/report.py editor mac/build/editor.jpg
       - name: Picture board
-        if: always() && matrix.os == 'macos-26'
+        if: always() && matrix.os == 'macos-15-intel'
         run: python3 mac/tests/report.py board mac/build/board.jpg
       - name: Picture phone
-        if: always() && matrix.os == 'macos-26'
+        if: always() && matrix.os == 'macos-15-intel'
         run: python3 mac/tests/report.py phone mac/build/phone.jpg
       - name: Picture code
-        if: always() && matrix.os == 'macos-26'
+        if: always() && matrix.os == 'macos-15-intel'
         run: python3 mac/tests/report.py code mac/build/code.jpg
