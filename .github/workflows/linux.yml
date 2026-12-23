@@ -1,0 +1,22 @@
+name: Linux
+on:
+  push:
+    branches: [linux-app]
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decisions
+        run: python3 linux/tests/test_plan.py
+      - name: Tools
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends pipewire pipewire-bin wireplumber sox dbus
+      - name: Real sound server
+        run: bash linux/tests/real.sh
