@@ -38,14 +38,21 @@ case "tone": // device frequency loudness seconds
         }
     }
     sleep(UInt32(a[5])!); exit(0)
-case "rec": // device file seconds
+case "rec": // device file seconds. Beside it file.at: when the first sample came, because a busy machine starts late. A lost part stays silent and moves nothing.
     let d = device(a[2]), most = Int(d.rate * Double(a[4])!), m = UnsafeMutablePointer<Float>.allocate(capacity: most), n = UnsafeMutablePointer<Int>.allocate(capacity: 1)
-    n.pointee = 0
-    run(d) { _, input, _, _, _ in
+    let begun = UnsafeMutablePointer<(wall: Double, sample: Double)>.allocate(capacity: 1)
+    n.pointee = 0; begun.pointee = (0, 0); m.initialize(repeating: 0, count: most)
+    run(d) { _, input, time, _, _ in
         let b = input.pointee.mBuffers, wide = Int(b.mNumberChannels)
         guard let s = b.mData?.assumingMemoryBound(to: Float.self) else { return }
-        for f in 0..<Int(b.mDataByteSize) / 4 / wide where n.pointee < most { m[n.pointee] = s[f * wide]; n.pointee += 1 }
+        let frames = Int(b.mDataByteSize) / 4 / wide
+        if begun.pointee.wall == 0 { begun.pointee = (Date().timeIntervalSince1970 - Double(frames) / d.rate, time.pointee.mSampleTime) }
+        let at = Int(time.pointee.mSampleTime - begun.pointee.sample)
+        for f in 0..<frames where at + f >= 0 && at + f < most { m[at + f] = s[f * wide] }
+        n.pointee = min(most, max(n.pointee, at + frames))
     }
+    while n.pointee == 0 { usleep(5000) }
+    try! String(begun.pointee.wall).write(toFile: a[3] + ".at", atomically: true, encoding: .utf8)
     let end = Date().addingTimeInterval(Double(a[4])! + 3)
     while n.pointee < most && Date() < end { usleep(20000) }
     try! Data(bytes: m, count: n.pointee * 4).write(to: URL(fileURLWithPath: a[3])); print("recorded \(n.pointee) at \(d.rate)"); exit(0)

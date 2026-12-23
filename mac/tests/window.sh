@@ -13,7 +13,7 @@ $W tone "BlackHole 16ch" 700 0.1 90 & "$T/player" tone "BlackHole 64ch" 1000 0.2
 start en
 A=$(pgrep -x SquadTunes); check "nobody listens: it waits, and the microphone is closed" "$([[ "$(texts)" == *"Ready to share"* ]] && echo 1 || echo 0)" "$(texts | cut -c1-60)"
 C0=$(ps -o time= -p "$A"); sleep 5; echo "COST waiting: $C0 -> $(ps -o time= -p "$A") in 5 seconds, $(($(ps -o rss= -p "$A") / 1024)) MB"
-$W rec "BlackHole 2ch" "$T/friends.raw" 45 & R1=$!; $W rec "BlackHole 64ch" "$T/ears.raw" 45 & R2=$!; T0=$(now)
+$W rec "BlackHole 2ch" "$T/friends.raw" 50 & R1=$!; $W rec "BlackHole 64ch" "$T/ears.raw" 50 & R2=$!; recording
 sleep 3; VOICE=$(now); sleep 2; SAYS=$(texts)
 P1=$(press player); P2=$(press "Start sharing"); sleep 3; SHARE=$(now); sleep 2; SENDS=$(texts); picture sharing
 C0=$(ps -o time= -p "$A"); sleep 4; echo "COST sharing: $C0 -> $(ps -o time= -p "$A") in 4 seconds, $(($(ps -o rss= -p "$A") / 1024)) MB"

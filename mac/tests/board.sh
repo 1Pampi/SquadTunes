@@ -17,10 +17,10 @@ afconvert -f m4af -d aac "$T/beep.wav" "$T/beep.m4a"
 cp $W "$T/player"; $W usual "BlackHole 16ch" "BlackHole 64ch"
 $W tone "BlackHole 16ch" 700 0.1 120 & "$T/player" tone "BlackHole 64ch" 1000 0.2 120 &
 start en; alive "with the phone remote on"
-open -a "$PWD/$APP" "$T/beep.m4a"; sleep 3; alive "after a music file"; picture editor; P1=$(press Save); sleep 1
+open -a "$PWD/$APP" "$T/beep.m4a"; sleep 3; alive "after a music file" "$T/beep.m4a"; picture editor; P1=$(press Save); sleep 1
 check "a music file gets onto the board" "$(grep -q '"name":"beep"' "$KEPT" && echo 1 || echo 0)" "$(cut -c1-120 "$KEPT")"
 ID=$(python3 -c "import json, sys; print(json.load(open(sys.argv[1]))[0]['id'])" "$KEPT")
-$W rec "BlackHole 2ch" "$T/friends.raw" 58 & R1=$!; $W rec "BlackHole 64ch" "$T/ears.raw" 58 & R2=$!; T0=$(now)
+$W rec "BlackHole 2ch" "$T/friends.raw" 62 & R1=$!; $W rec "BlackHole 64ch" "$T/ears.raw" 62 & R2=$!; recording
 sleep 3; P2=$(press beep); sleep 0.7; BOTH=$(now); sleep 0.5; picture board; sleep 4
 P3=$(press "Friends only"); P4=$(press beep); sleep 0.7; THEM=$(now); sleep 2; P5=$(press "Stop all"); sleep 0.5; STOP=$(now); sleep 2
 IP=$(ipconfig getifaddr en0); KEY=$(defaults read io.github.1pampi.squadtunes remoteKey); U="http://$IP:47800"
@@ -47,6 +47,6 @@ F=$(level friends "$FULL" 1000); E=$(level ears "$FULL" 1000); check "back to 10
 E=$(level ears "$OFF" 1000); check "sharing stopped: the program is heard as usual" "$(near "$E" 0.2)" "$E"
 press "Phone remote" > /dev/null; sleep 1; picture code
 echo "COST with everything: $(($(ps -o rss= -p "$(pgrep -x SquadTunes)") / 1024)) MB"
-$W rec "BlackHole 64ch" "$T/ears.raw" 8 & R1=$!; T0=$(now); ask live 1 > /dev/null; sleep 2; QUIET=$(now); sleep 2; pkill -9 -x SquadTunes; sleep 1; DEAD=$(now); wait $R1
+rm -f "$T/ears.raw.at"; $W rec "BlackHole 64ch" "$T/ears.raw" 9 & R1=$!; until [ -s "$T/ears.raw.at" ]; do sleep 0.1; done; ask live 1 > /dev/null; sleep 2; QUIET=$(now); sleep 2; pkill -9 -x SquadTunes; sleep 1; DEAD=$(now); wait $R1
 S=$(level ears "$QUIET" 1000); E=$(level ears "$DEAD" 1000); check "no call and my own volume, and then a crash: the program is heard as usual" "$(($(near "$S" 0.06) * $(near "$E" 0.2)))" "before $S after $E"
 exit $FAILED
