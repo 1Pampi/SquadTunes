@@ -4,6 +4,7 @@ A program's sound is linked straight into the voice programs' recording streams,
 where PipeWire adds it to the microphone. No device is created and no setting of
 the computer changes. When the app ends, everything it made disappears with it.
 """
+import array
 import json
 import os
 import queue
@@ -16,8 +17,8 @@ from concurrent.futures import Future
 PREFIX = "squadtunes-"
 IN, OUT = PREFIX + "in", PREFIX + "out"
 MINE_IN, MINE_OUT = PREFIX + "mine-in", PREFIX + "mine-out"
-KEEP, CLIP = PREFIX + "keep-", PREFIX + "clip-"
-DUCK = 0.35         # the music, while a clip plays
+KEEP, CLIP, EAR = PREFIX + "keep-", PREFIX + "clip-", PREFIX + "ear-"
+DUCK = 0.35         # the music, while a clip plays or the user speaks
 KEEP_SECONDS = 30
 RATE = 48000
 
@@ -151,6 +152,11 @@ def plan(graph, programs, targets, live=True, clip_who=0, mine=False):
     for n in listeners:
         if live and start and end:
             wanted |= graph.pairs(end[0], n)
+    for e in graph.named(EAR):
+        # What the voice programs themselves get, so a noise filter is respected.
+        for o in {l[0] for l in graph.links if graph.owner(l[1]) in listeners}:
+            if not str(graph.nodes.get(graph.owner(o), {}).get("node.name", PREFIX)).startswith(PREFIX):
+                wanted |= {(o, i) for i in graph.channels(e, "input").values()}
     for c in graph.named(CLIP):
         if clip_who != 2:
             for n in friends(graph, [], targets):
@@ -162,7 +168,7 @@ def plan(graph, programs, targets, live=True, clip_who=0, mine=False):
 
 def ours(graph):
     """Links that touch our own streams. Nobody else's link is touched, except the one of `detach`."""
-    mine = set(graph.find(IN) + graph.find(OUT) + graph.find(MINE_IN) + graph.named(KEEP) + graph.named(CLIP))
+    mine = set(graph.find(IN) + graph.find(OUT) + graph.find(MINE_IN) + graph.named(KEEP) + graph.named(CLIP) + graph.named(EAR))
     return {l for l in graph.links if graph.owner(l[0]) in mine or graph.owner(l[1]) in mine}
 
 
@@ -311,6 +317,73 @@ class Keeper:
         return best
 
 
+class Speech:
+    """Is the user speaking? Follows the room's background noise, so it works with quiet and loud microphones. The same rules as on Windows."""
+
+    def __init__(self):
+        self.floor, self.hold, self.on = 0.001, 0.0, False
+
+    def hear(self, samples, seconds):
+        level = (sum(s * s for s in samples) / max(1, len(samples))) ** 0.5 / 32768
+        self.floor = max(level, 0.0002) if level < self.floor else min(self.floor * (1 + 0.05 * seconds), 0.02)
+        self.hold = 0.5 if level > max(self.floor * 4, 0.004) else self.hold - seconds
+        before, self.on = self.on, self.hold > 0
+        return self.on != before
+
+
+class Ear:
+    """Measures the microphone's loudness while sharing. The sound stays in memory for minutes at most, and is never kept."""
+    SLOW, TURN = 8000, 300
+
+    def __init__(self, folder, changed):
+        self.folder, self.changed = folder, changed
+        self.process, self.path, self.started, self.count, self.speech = None, "", -9.0, 0, Speech()
+        for f in os.listdir(folder):
+            if f.startswith("ear-"):
+                os.remove(os.path.join(folder, f))
+
+    def tick(self, on, now):
+        """Returns in how many seconds it needs another look, or None."""
+        if self.process and (not on or self.process.poll() is not None or now - self.started >= self.TURN):
+            p, self.process = self.process, None
+            if p.poll() is None:
+                p.terminate()
+            p.wait(timeout=5)
+            if os.path.exists(self.path):
+                os.remove(self.path)
+        if not on:
+            self.speech = Speech()
+            return None
+        if not self.process:
+            if now - self.started < 5:
+                return 5.0
+            self.started, self.count = now, self.count + 1
+            self.path = os.path.join(self.folder, "ear-%d.wav" % self.count)
+            self.process = spawn(["pw-record", "--target", "0", "--rate", str(self.SLOW), "--channels", "1", "--format", "s16",
+                                  "-P", props(EAR + str(self.count)), self.path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            threading.Thread(target=self._listen, args=(self.process, self.path), daemon=True).start()
+        return max(0.1, self.started + self.TURN - now)
+
+    def _listen(self, process, path):
+        at = 0
+        while self.process is process:
+            time.sleep(0.06)
+            try:
+                with open(path, "rb") as f:
+                    if not at:
+                        head = f.read(200)
+                        at = head.find(b"data") + 8 if len(head) == 200 and b"data" in head else 0
+                        continue
+                    f.seek(at)
+                    data = f.read(self.SLOW)  # half a second at most
+            except OSError:
+                continue
+            data = data[:len(data) & ~1]
+            at += len(data)
+            if data and self.speech.hear(array.array("h", data), len(data) / 2 / self.SLOW):
+                self.changed()
+
+
 class Engine(threading.Thread):
     """Owns every helper process. Other threads ask it through `call`."""
 
@@ -319,7 +392,7 @@ class Engine(threading.Thread):
         self.settings, self.program = settings, program
         self.jobs = queue.Queue()
         self.monitor = self.music = self.mine = self.guard = None
-        self.keeper = Keeper(folder)
+        self.keeper, self.ear = Keeper(folder), Ear(folder, self.wake)
         self.clips, self.count = {}, 0      # node name -> (process, clip id, end)
         self.volumes = {}                   # node id -> the volume it was given
         self.detached = set()
@@ -376,7 +449,7 @@ class Engine(threading.Thread):
                 self._end(name)
 
         self.music = self._keep(self.music, s.live, lambda: middle(IN, OUT, 1, False))
-        volume = s.theirs * (DUCK if self.clips else 1)
+        volume = s.theirs * (DUCK if self.clips or (s.duck and self.ear.speech.on) else 1)
         end = g.find(OUT)
         # Left and right are added up on the way in, so half is the full loudness. Nobody is connected before the volume is right.
         ready = bool(end) and self._volume(end[0], [volume / 2])
@@ -388,10 +461,11 @@ class Engine(threading.Thread):
         # The user keeps hearing this way until the direct way is back.
         wanted = plan(g, s.programs, s.targets, s.live and ready, s.clip_who, own_ready and (own or bool(self.detached)))
         next_keep = self.keeper.tick(s.keep and bool(players), now)
+        next_ear = self.ear.tick(s.duck and s.live and bool(players) and bool(friends(g, s.programs, s.targets)), now)
         self._apply(g, wanted)
         self._detach(g, players if own and own_ready else [], wanted)
         self._describe(g, players, wanted)
-        waits = [20.0] + ([next_keep] if next_keep else []) + [max(0.05, c[2] - now) for c in self.clips.values()]
+        waits = [20.0] + [w for w in (next_keep, next_ear) if w] + [max(0.05, c[2] - now) for c in self.clips.values()]
         return min(waits)
 
     @staticmethod
@@ -513,6 +587,7 @@ class Engine(threading.Thread):
             for name in list(self.clips):
                 self._end(name)
             self.keeper.tick(False, 0)
+            self.ear.tick(False, 0)
         finally:
             for p in (self.mine, self.music, self.monitor and self.monitor.process):
                 if p is not None and p.poll() is None:

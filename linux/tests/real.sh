@@ -28,10 +28,10 @@ python3 - "$T/boom.wav" <<'P'
 import json, os, sys, store, wave
 b = store.Board(os.path.join(store.folder("XDG_DATA_HOME", ""), "clips"))
 b.put("", "boom", wave.open(sys.argv[1]).readframes(48000))
-open(os.path.join(store.folder("XDG_CONFIG_HOME", ""), "settings.json"), "w").write(json.dumps({"programs": ["player"], "english": True}))
+open(os.path.join(store.folder("XDG_CONFIG_HOME", ""), "settings.json"), "w").write(json.dumps({"programs": ["player"], "english": True, "duck": False}))
 P
 sleep 1
-pw-play --target 0 -P '{ "node.name": "voice" }' "$T/voice.wav" & sleep 1
+pw-play --target 0 -P '{ "node.name": "voice" }' "$T/voice.wav" & VOICE=$!; sleep 1
 pw-link voice:output_FL voice-in:input_FL; pw-link voice:output_FR voice-in:input_FR
 pw-play --target speaker -P '{ "node.name": "music", "application.process.binary": "player" }' "$T/music.wav" &
 pw-record --target 0 --channels 1 -P '{ "node.name": "ears", "stream.monitor": true }' "$T/ears.wav" & EARS=$!
@@ -51,7 +51,8 @@ app --clip boom; HIT=$(now); sleep 3; app --keep; echo "keep: $?"; tell who frie
 MEMORY=$(cat $(pgrep -f 'squadtunes' | sed 's|.*|/proc/&/smaps_rollup|') 2>/dev/null | awk '/^Pss:/{s += $2} END{print int(s / 1024)}')
 kill -9 $APP; sleep 2; DEAD=$(now); pw-link -l > "$T/after"; LEFT=$(pw-dump | grep -c '"squadtunes-'); sleep 2
 python3 squadtunes.py --hidden > "$T/app2.log" 2>&1 & APP=$!
-sleep 2; app --toggle; sleep 2; AGAIN=$(now); sleep 1.5; app --quit; wait $APP; QUIT=$?; sleep 1.5; CLOSED=$(now); LEFT2=$(pw-dump | grep -c '"squadtunes-'); sleep 2
+sleep 2; app --toggle; sleep 2; AGAIN=$(now); sleep 1.5
+tell duck 1 > /dev/null; sleep 2; TALK=$(now); C2=$(ticks); sleep 2; C3=$(ticks); kill $VOICE; HUSH=$(now); sleep 3; app --quit; wait $APP; QUIT=$?; sleep 1.5; CLOSED=$(now); LEFT2=$(pw-dump | grep -c '"squadtunes-'); sleep 2
 kill -INT $DISCORD $GAME $EARS; wait $DISCORD $GAME $EARS 2>/dev/null
 cat "$T/app.log" "$T/app2.log"
 
@@ -78,8 +79,11 @@ check "killed: I hear the music directly again" "$(near "$S" "$S0")" "$S"
 check "killed: nothing is left behind" "$([ "$LEFT" = 0 ] && echo 1 || echo 0)" "$LEFT"
 M=$(d "$AGAIN" 0 1.2 1000); S=$(e "$AGAIN" 0 1.2 1000)
 check "opened again: remembers only friends" "$(($(near "$M" 0.0707) * $(over 0.001 "$S")))" "friends $M me $S"
+M=$(d "$TALK" 0 1.5 1000); S=$(d "$HUSH" 1.5 1.2 1000)
+check "speaking: the music steps back, and returns" "$(($(near "$M" 0.02475) * $(near "$S" 0.0707)))" "speaking $M quiet $S"
 M=$(d "$CLOSED" 0 1.5 1000); S=$(e "$CLOSED" 0 1.5 1000)
 check "closed: everything is as before" "$([ "$LEFT2" = 0 ] && [ "$QUIT" = 0 ] && [ "$(over 0.001 "$M")" = 1 ] && [ "$(near "$S" "$S0")" = 1 ] && echo 1 || echo 0)" "friends $M me $S left $LEFT2 code $QUIT"
+echo "COST with speech: $(awk -v a="$C2" -v b="$C3" -v h="$(getconf CLK_TCK)" 'BEGIN{print (b - a) / h / 2 * 100}')% of one core"
 echo "COST while sharing: $(awk -v a="$C0" -v b="$C1" -v h="$(getconf CLK_TCK)" 'BEGIN{print (b - a) / h / 5 * 100}')% of one core, $MEMORY MB"
 if [ $FAILED != 0 ]; then for f in during only after pw.log; do echo "--- $f"; tail -45 "$T/$f"; done; fi
 exit $FAILED
