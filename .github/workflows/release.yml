@@ -17,7 +17,11 @@ jobs:
         shell: cmd
         run: |
           %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /out:build\tests.exe src\Dsp.cs src\Settings.cs src\Shortcuts.cs src\DeviceGuard.cs tests\Tests.cs || exit /b 1
-          build\tests.exe
+          build\tests.exe || exit /b 1
+          %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /codepage:65001 /out:build\remote.exe src\Remote.cs src\Qr.cs tests\RemoteTest.cs || exit /b 1
+          build\remote.exe || exit /b 1
+          %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /out:build\update.exe src\Updater.cs tests\UpdateTest.cs || exit /b 1
+          build\update.exe
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh

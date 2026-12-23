@@ -17,7 +17,7 @@ namespace SquadTunes
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr w, string app, string ids);
         [DllImport("uxtheme.dll", EntryPoint = "#135")] static extern int SetPreferredAppMode(int mode);
 
-        const string CableUrl = "https://vb-audio.com/Cable/", HomeUrl = "https://github.com/1Pampi/SquadTunes/releases";
+        const string CableUrl = "https://vb-audio.com/Cable/";
         const int W = 760, H = 580, M = 20, Col = 350, Second = W - M - Col, TapeSeconds = 5;
 
         readonly Settings settings;
@@ -30,13 +30,13 @@ namespace SquadTunes
         readonly Icon iconIdle = LoadIcon("app.ico", SystemInformation.SmallIconSize), iconLive = LoadIcon("live.ico", SystemInformation.SmallIconSize);
 
         Panel main, options;
-        Label2 status, musicValue, hint;
+        Label2 status, musicValue, hearValue, hint;
         ProgramList programs, voices;
         Choice everyone, friends;
-        Slider musicSlider;
+        Slider musicSlider, hearSlider;
         FlatButton power, test;
         MenuItem trayPower, trayFriends;
-        DateTime liveSince, tapeUntil;
+        DateTime liveSince, tapeUntil, hearSet, listed;
         int directTicks;
         bool taping, listing, quitting, startHidden, building;
 
@@ -55,12 +55,13 @@ namespace SquadTunes
             tray.Visible = true;
             tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowUp(); };
             meterTimer.Tick += delegate { RefreshStatus(); };
-            listTimer.Tick += delegate { RefreshPrograms(); };
+            listTimer.Tick += delegate { RefreshPrograms(); if (phone.Visible || bluetooth.Wanted != null) bluetooth.Refresh(); };
             saveTimer.Tick += delegate { saveTimer.Stop(); settings.Save(); };
             watchTimer.Tick += delegate { WatchKeys(); };
             IntPtr force = Handle; // hotkeys must work even when starting hidden
             RegisterKeys();
-            if (settings.AutoBroadcast && settings.Program != "") SetLive(true, false);
+            if (settings.Remote) KeepRemote(true);
+            if ((settings.AutoBroadcast || App.live) && settings.Program != "") SetLive(true, false);
             RefreshStatus();
         }
 
@@ -88,16 +89,17 @@ namespace SquadTunes
             building = true;
             Look.Rtl = !settings.English;
             RightToLeft = Look.Rtl ? RightToLeft.Yes : RightToLeft.No;
-            bool showOptions = options != null && options.Visible;
+            int page = options != null && options.Visible ? 1 : phone != null && phone.Visible ? 2 : 0;
             var old = new List<Control>();
             foreach (Control c in Controls) old.Add(c);
             Controls.Clear();
             foreach (var c in old) c.Dispose();
             main = new Panel { Bounds = ClientRectangle, BackColor = Look.Back };
-            options = new Panel { Bounds = ClientRectangle, BackColor = Look.Back, Visible = showOptions };
-            main.Visible = !showOptions;
-            Controls.Add(main); Controls.Add(options);
-            BuildMain(); BuildOptions(); BuildTray();
+            options = new Panel { Bounds = ClientRectangle, BackColor = Look.Back, Visible = page == 1 };
+            phone = new Panel { Bounds = ClientRectangle, BackColor = Look.Back, Visible = page == 2 };
+            main.Visible = page == 0;
+            Controls.Add(main); Controls.Add(options); Controls.Add(phone);
+            BuildMain(); BuildOptions(); BuildPhone(); BuildTray();
             building = false;
             Push();
             RefreshStatus();
@@ -115,8 +117,9 @@ namespace SquadTunes
         {
             Put(main, new PictureBox { SizeMode = PictureBoxSizeMode.StretchImage, Image = Logo(), AccessibleName = "SquadTunes" }, M, 17, 42, 42, 14, false);
             Put(main, new Label2 { Text = "SquadTunes" }, M + 54, 13, 300, 28, 21, true);
-            status = Put(main, new Label2 { ForeColor = Look.Dim }, M + 54, 41, 520, 22, 14, false);
-            Put(main, new FlatButton { Text = T("אפשרויות", "Options") }, W - M - 104, 20, 104, 36, 14, false).Click += delegate { Page(true); };
+            status = Put(main, new Label2 { ForeColor = Look.Dim }, M + 54, 41, 450, 22, 14, false);
+            Put(main, new FlatButton { Text = T("אפשרויות", "Options") }, W - M - 104, 20, 104, 36, 14, false).Click += delegate { Page(options); };
+            Put(main, new FlatButton { Text = T("טלפון", "Phone") }, W - M - 104 - 92, 20, 84, 36, 14, false).Click += delegate { Page(phone); };
 
             string what = T("מה החברים ישמעו?", "What will friends hear?"), where = T("איפה הם ישמעו אותך?", "Where will they hear you?");
             var card = Put(main, new Card(), M, 78, Col, 384, 14, false);
@@ -128,23 +131,28 @@ namespace SquadTunes
             programs.NoteInk = delegate { return Look.Good; };
             programs.Switched = delegate(ProgramInfo p) { settings.Program = Settings.Switch(settings.Program, p.Exe); Push(); RefreshStatus(); };
 
-            var there = Put(main, new Card(), Second, 78, Col, 236, 14, false);
+            var there = Put(main, new Card(), Second, 78, Col, 168, 14, false);
             Put(there, new Label2 { Text = where }, 16, 10, Col - 32, 28, 16, true);
-            voices = AddList(there, 186, where);
+            voices = AddList(there, 118, where);
             voices.IsOn = delegate(ProgramInfo p) { return Settings.Has(settings.Targets, p.Exe); };
             voices.Note = VoiceNote;
             voices.NoteInk = delegate(ProgramInfo p) { bool ours; return engine.Listening.TryGetValue(p.Exe, out ours) ? ours ? Look.Good : Look.Live : Look.Dim; };
             voices.Switched = delegate(ProgramInfo p) { settings.Targets = Settings.Switch(settings.Targets, p.Exe); directTicks = 0; Push(); };
 
-            var who = Put(main, new Card(), Second, 326, Col, 46, 14, false);
+            var who = Put(main, new Card(), Second, 258, Col, 46, 14, false);
             everyone = Put(who, new Choice { Text = T("כולם שומעים", "Everyone hears"), Checked = !settings.OnlyFriends }, 6, 6, 168, 34, 14, true);
             friends = Put(who, new Choice { Text = T("רק החברים", "Only friends"), Checked = settings.OnlyFriends }, 176, 6, 168, 34, 14, true);
-            friends.CheckedChanged += delegate { if (building || settings.OnlyFriends == friends.Checked) return; settings.OnlyFriends = friends.Checked; Push(); };
+            friends.CheckedChanged += delegate { if (building || settings.OnlyFriends == friends.Checked) return; settings.OnlyFriends = friends.Checked; hearValue.Text = friends.Checked ? T("שקט", "Silent") : Percent(hearSlider.Value); Push(); };
 
-            var vol = Put(main, new Card(), Second, 384, Col, 78, 14, false);
-            Put(vol, new Label2 { Text = T("מוזיקה לחברים", "Music to friends") }, 16, 10, 220, 24, 14, false);
-            musicValue = Put(vol, new Label2 { ForeColor = Look.Dim, Center = true }, 282, 10, 56, 24, 14, false);
-            musicSlider = Put(vol, new Slider { Max = 1f, Value = settings.MusicVolume, AccessibleName = T("מוזיקה לחברים", "Music to friends") }, 6, 34, 338, 28, 14, false);
+            var vol = Put(main, new Card(), Second, 316, Col, 146, 14, false);
+            string mine = T("עוצמה אצלי", "Volume for me"), theirs = T("עוצמה אצל החברים", "Volume for friends");
+            Put(vol, new Label2 { Text = mine }, 16, 10, 220, 24, 14, false);
+            hearValue = Put(vol, new Label2 { ForeColor = Look.Dim, Center = true }, 282, 10, 56, 24, 14, false);
+            hearSlider = Put(vol, new Slider { Min = 0.05f, Value = 1f, AccessibleName = mine }, 6, 34, 338, 28, 14, false);
+            hearSlider.Changed += delegate { SetHear(); };
+            Put(vol, new Label2 { Text = theirs }, 16, 76, 220, 24, 14, false);
+            musicValue = Put(vol, new Label2 { ForeColor = Look.Dim, Center = true }, 282, 76, 56, 24, 14, false);
+            musicSlider = Put(vol, new Slider { Max = 1f, Value = settings.MusicVolume, AccessibleName = theirs }, 6, 104, 338, 28, 14, false);
             musicSlider.Changed += delegate { settings.MusicVolume = musicSlider.Value; Push(); };
 
             power = Put(main, new FlatButton { Corner = 14 }, M, 476, W - 2 * M - 192, 62, 19, true);
@@ -155,6 +163,26 @@ namespace SquadTunes
             test = Put(main, new FlatButton { Corner = 14 }, W - M - 180, 476, 180, 62, 14, false);
             test.Click += delegate { if (taping || DateTime.Now < tapeUntil) return; taping = true; engine.StartTape(TapeSeconds); RefreshStatus(); };
             hint = Put(main, new Label2 { Center = true, ForeColor = Look.Dim }, M, 546, W - 2 * M, 26, 13, false);
+        }
+
+        void SetHear()
+        {
+            hearSet = DateTime.Now; hearValue.Text = Percent(hearSlider.Value);
+            if (settings.OnlyFriends) everyone.Checked = true; // the user wants to hear it again
+            engine.Hear(hearSlider.Value * hearSlider.Value);
+        }
+
+        static string Percent(float v) { return Math.Round(v * 100) + "%"; }
+
+        // Shows the real Windows volume of the chosen programs, also when it was changed elsewhere.
+        void ShowHear(List<ProgramInfo> found)
+        {
+            if (settings.OnlyFriends) { hearValue.Text = T("שקט", "Silent"); return; }
+            if ((DateTime.Now - hearSet).TotalSeconds < 4) return;
+            float v = -1;
+            foreach (var p in found) if (Settings.Has(settings.Program, p.Exe) && p.Volume > Whisper.Quiet * 1.5f) v = Math.Max(v, p.Volume);
+            if (v >= 0) hearSlider.Value = (float)Math.Sqrt(v);
+            hearValue.Text = Percent(hearSlider.Value);
         }
 
         string VoiceNote(ProgramInfo p)
@@ -181,7 +209,13 @@ namespace SquadTunes
 
         // ---- behaviour ----------------------------------------------------
 
-        void Page(bool showOptions) { StopCapture(); options.Visible = showOptions; main.Visible = !showOptions; RefreshPrograms(); }
+        void Page(Panel p)
+        {
+            StopCapture();
+            options.Visible = p == options; phone.Visible = p == phone; main.Visible = p == main;
+            if (p == phone) { bluetooth.Refresh(); RefreshPhone(); }
+            RefreshPrograms();
+        }
 
         // Copies the settings to the audio engine.
         void Push()
@@ -190,7 +224,7 @@ namespace SquadTunes
             engine.MicId = settings.MicId; engine.OnlyFriends = settings.OnlyFriends;
             engine.Mixer.MusicGain = settings.MusicVolume * settings.MusicVolume;
             engine.Mixer.Duck = settings.Duck;
-            musicValue.Text = Math.Round(settings.MusicVolume * 100) + "%";
+            musicValue.Text = Percent(settings.MusicVolume);
             engine.Wake();
             saveTimer.Stop(); saveTimer.Start();
         }
@@ -267,6 +301,8 @@ namespace SquadTunes
             }
             RefreshTest();
             RefreshHint();
+            KeepRemote(false);
+            if (Visible) RefreshPhone();
             if (!main.Visible || !Visible) return;
             power.ShowLevel(live ? engine.Mixer.MusicLevel : -1);
             musicSlider.ShowLevel(engine.Mixer.MusicLevel);
@@ -301,14 +337,14 @@ namespace SquadTunes
 
         void RefreshPrograms()
         {
-            if (listing || !Visible || !main.Visible) return;
-            listing = true;
+            if (listing || (!RemoteActive && (!Visible || !main.Visible))) return;
+            listing = true; listed = DateTime.Now;
             var microphones = new List<string>(engine.Listening.Keys);
             ThreadPool.QueueUserWorkItem(delegate
             {
                 List<ProgramInfo> found = null, voice = new List<ProgramInfo>();
                 try { found = Programs.List(microphones, voice); } catch (COMException) { }
-                try { BeginInvoke((MethodInvoker)delegate { listing = false; if (found != null) { Show(programs, found, settings.Program); Show(voices, voice, settings.Targets); } }); }
+                try { BeginInvoke((MethodInvoker)delegate { listing = false; if (found != null) { ShowHear(found); Show(programs, found, settings.Program); Show(voices, voice, settings.Targets); } }); }
                 catch (InvalidOperationException) { } // window closed meanwhile
             });
         }
@@ -370,7 +406,8 @@ namespace SquadTunes
         void SavePower()
         {
             bool shown = Visible && WindowState != FormWindowState.Minimized, used = shown && ActiveForm == this;
-            meterTimer.Interval = used ? 66 : shown ? 250 : 1000;
+            meterTimer.Interval = used ? 66 : 1000;
+            engine.Relaxed = !used;
             meterTimer.Start();
             listTimer.Interval = used ? 2500 : 15000;
             listTimer.Enabled = shown;
@@ -400,6 +437,8 @@ namespace SquadTunes
                 return;
             }
             UnregisterKeys(); settings.Save(); tray.Visible = false;
+            if (remote != null) remote.Dispose();
+            bluetooth.Dispose();
             engine.Dispose(); // returns the original volume and microphones
             base.OnFormClosing(e);
         }

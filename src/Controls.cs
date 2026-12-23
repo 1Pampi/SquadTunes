@@ -125,7 +125,7 @@ namespace SquadTunes
         float value;
         int shownLevel = -1;
         float level;
-        public float Max = 1f;
+        public float Min, Max = 1f;
         public event EventHandler Changed;
         public Slider()
         {
@@ -135,7 +135,7 @@ namespace SquadTunes
         public float Value
         {
             get { return value; }
-            set { this.value = Math.Max(0, Math.Min(Max, value)); AccessibleDescription = Math.Round(this.value * 100) + "%"; Invalidate(); }
+            set { this.value = Math.Max(Min, Math.Min(Max, value)); AccessibleDescription = Math.Round(this.value * 100) + "%"; Invalidate(); }
         }
         public void ShowLevel(float peak)
         {

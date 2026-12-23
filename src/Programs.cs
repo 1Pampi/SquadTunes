@@ -11,6 +11,7 @@ namespace SquadTunes
         public string Exe, Name;
         public int Pid;
         public bool Playing;
+        public float Volume = -1; // what the user hears, -1 when it has no sound yet
         public IntPtr Window;
     }
 
@@ -134,7 +135,8 @@ namespace SquadTunes
                 if (p != null && p.Window == IntPtr.Zero) p.Window = w;
                 return true;
             }, IntPtr.Zero);
-            foreach (var s in AudioSessions.All())
+            var sounds = AudioSessions.All();
+            foreach (var s in sounds)
             {
                 var p = Add(found, tree, s.Pid);
                 if (p != null && s.Active) { p.Playing = true; p.Pid = tree.Root(s.Pid); }
@@ -142,6 +144,7 @@ namespace SquadTunes
             var list = new List<ProgramInfo>();
             foreach (var p in found.Values)
             {
+                p.Volume = AudioSessions.Volume(sounds, tree, p.Pid);
                 if (!Hidden.Contains(p.Exe)) list.Add(p);
                 if (Voice.Contains(p.Exe) || usingMicrophone.Contains(p.Exe)) voice.Add(p);
             }
@@ -189,6 +192,21 @@ namespace SquadTunes
     static class AudioSessions
     {
         public static List<SessionInfo> All() { return All(Wasapi.Render); }
+
+        // The Windows volume of a program, preferring sounds that play now. -1 when it has none.
+        public static float Volume(List<SessionInfo> all, ProcessTree tree, int root)
+        {
+            float playing = -1, any = -1;
+            foreach (var s in all)
+            {
+                if (!tree.IsInside(s.Pid, root)) continue;
+                float v;
+                s.Volume.GetMasterVolume(out v);
+                any = Math.Max(any, v);
+                if (s.Active) playing = Math.Max(playing, v);
+            }
+            return playing >= 0 ? playing : any;
+        }
 
         public static List<SessionInfo> All(int flow)
         {
@@ -261,7 +279,6 @@ namespace SquadTunes
         // Returns how much the captured copy has to be raised.
         public float Apply(ProcessTree tree, int root)
         {
-            float original = 1f;
             foreach (var s in AudioSessions.All())
             {
                 if (!tree.IsInside(s.Pid, root)) continue;
@@ -273,10 +290,21 @@ namespace SquadTunes
                     if (!Save()) return 1f; // never lower a volume that could not be recorded
                     s.Volume.SetMasterVolume(Whisper.Quiet, IntPtr.Zero);
                 }
-                float saved;
-                if (originals.TryGetValue(s.Id, out saved)) original = saved;
             }
-            return original / Whisper.Quiet;
+            return 1f / Whisper.Quiet;
+        }
+
+        // The user chose a new volume. While a program is silenced, it is kept for when its sound returns.
+        public void Change(ProcessTree tree, List<int> roots, float volume)
+        {
+            bool saved = false;
+            foreach (var s in AudioSessions.All())
+            {
+                if (!roots.Exists(delegate(int root) { return tree.IsInside(s.Pid, root); })) continue;
+                if (s.Id != null && originals.ContainsKey(s.Id)) { originals[s.Id] = volume; saved = true; }
+                else s.Volume.SetMasterVolume(volume, IntPtr.Zero);
+            }
+            if (saved) Save();
         }
 
         // Programs below one of the kept processes stay lowered.

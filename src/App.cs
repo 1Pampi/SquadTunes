@@ -10,7 +10,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SquadTunes")]
 [assembly: AssemblyDescription("Share one program's sound with friends in voice chat")]
 [assembly: AssemblyProduct("SquadTunes")]
-[assembly: AssemblyVersion("1.2.3.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
 
 namespace SquadTunes
 {
@@ -22,6 +22,8 @@ namespace SquadTunes
 
         public static int Number { get { var v = typeof(App).Assembly.GetName().Version; return v.Major * 10000 + v.Minor * 100 + v.Build; } }
 
+        internal static bool live;
+
         [STAThread]
         static void Main(string[] args)
         {
@@ -32,7 +34,7 @@ namespace SquadTunes
                 {
                     // An older copy closes and makes room; the same version only shows its window.
                     PostMessageW(new IntPtr(0xFFFF), ShowMessage, new IntPtr(Number), IntPtr.Zero);
-                    try { if (!once.WaitOne(6000)) return; } catch (AbandonedMutexException) { }
+                    try { if (!once.WaitOne(10000)) return; } catch (AbandonedMutexException) { }
                 }
                 System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
                 Application.EnableVisualStyles();
@@ -41,6 +43,8 @@ namespace SquadTunes
                 settings.Load();
                 if (settings.InStartMenu) StartMenu.Apply(true);
                 Autostart.Repair();
+                ThreadPool.QueueUserWorkItem(delegate { Updater.Clean(Application.ExecutablePath); });
+                if (Array.IndexOf(args, "--live") >= 0) live = true; // an update continues sharing
                 using (var engine = new Engine(Path.Combine(Settings.Folder, "restore.txt")))
                 {
                     Array.Copy(settings.Devices, engine.Guard.Last, 6);

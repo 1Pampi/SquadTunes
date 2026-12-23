@@ -16,6 +16,7 @@ namespace SquadTunes
         volatile bool stopping;
         public volatile bool Faulted;
         public volatile string Error;
+        public Action Failed; // wakes the engine, which reopens the device
 
         protected AudioStream(string name)
         {
@@ -43,7 +44,7 @@ namespace SquadTunes
                     if (!stopping) Pump();
                 }
             }
-            catch (Exception e) { Error = e.Message; Faulted = true; } // device unplugged etc.; the engine reopens it
+            catch (Exception e) { Error = e.Message; Faulted = true; if (Failed != null) Failed(); } // device unplugged etc.; the engine reopens it
             finally
             {
                 if (boost != IntPtr.Zero) AvRevertMmThreadCharacteristics(boost);
@@ -189,12 +190,20 @@ namespace SquadTunes
         {
             quiet = new QuietSessions(restoreFile);
             routes = new Routes(restoreFile + ".routes");
-            thread = new Thread(Run) { IsBackground = true, Name = "SquadTunes engine" };
+            thread = new Thread(Run) { IsBackground = true, Name = "SquadTunes engine", Priority = ThreadPriority.BelowNormal }; // the game comes first
             thread.SetApartmentState(ApartmentState.MTA);
         }
 
         public void Start() { thread.Start(); }
-        public void Wake() { wake.Set(); }
+        public void Wake() { calm = 0; wake.Set(); }
+
+        // True while another program, usually the game, is in use. Then everything that is stable is checked rarely.
+        public volatile bool Relaxed;
+        volatile int calm;
+
+        // Changes how loud the user hears the chosen programs. Friends keep hearing them at the same level.
+        public void Hear(float volume) { Interlocked.Exchange(ref asked, volume); Wake(); }
+        float asked = -1;
 
         void Run()
         {
@@ -206,7 +215,7 @@ namespace SquadTunes
                 try
                 {
                     bool broken = (output != null && output.Faulted) || (mic != null && mic.Faulted);
-                    if (++devicesAge >= 3 || broken || Targets != connectedTargets) { devicesAge = 0; FindDevices(out cable, out microphone); }
+                    if (++devicesAge >= (Relaxed && calm >= 10 ? 2 : 3) || broken || Targets != connectedTargets) { devicesAge = 0; FindDevices(out cable, out microphone); }
                     KeepOutput(cable);
                     KeepMic(CableFound ? microphone : null);
                     KeepApps();
@@ -217,7 +226,8 @@ namespace SquadTunes
                     LastError = e.ToString();
                 }
                 Checked = true;
-                wake.WaitOne(1000);
+                if (calm < 10) calm++;
+                wake.WaitOne(Relaxed && calm >= 10 ? 5000 : 1000);
             }
             // Friends' programs get the real microphone back before the cable goes silent.
             try { if (routes.Pending) routes.Close(new ProcessTree()); } catch (COMException) { } catch (InvalidCastException) { }
@@ -374,7 +384,7 @@ namespace SquadTunes
                 return;
             }
             if (output != null && (output.Faulted || outputId != cable)) { output.Dispose(); output = null; }
-            if (output == null && cable != null) { outputId = cable; output = new RenderStream(cable, Fill); output.Start(); }
+            if (output == null && cable != null) { outputId = cable; output = new RenderStream(cable, Fill) { Failed = Wake }; output.Start(); }
             OutputWorking = output != null && !output.Faulted;
         }
 
@@ -392,6 +402,7 @@ namespace SquadTunes
                     Marshal.ThrowExceptionForHR(Wasapi.CreateEnumerator().GetDevice(wanted, out device));
                     return Wasapi.OpenDevice(device, 1, ready);
                 });
+                mic.Failed = Wake;
                 mic.Start();
             }
             MicWorking = mic != null && !mic.Faulted;
@@ -400,11 +411,19 @@ namespace SquadTunes
         void KeepApps()
         {
             string[] wanted = Broadcasting && CableFound ? Settings.Split(Program) : new string[0];
+            float hear = Interlocked.Exchange(ref asked, -1);
             if (wanted.Length == 0)
             {
                 Mixer.MusicOn = false;
                 if (sources.Length > 0) { Thread.Sleep(80); StopAll(); } // let the music fade out
                 if (quiet.Pending) quiet.Restore(null, null);
+                if (hear >= 0)
+                {
+                    var now = new ProcessTree();
+                    var chosen = new List<int>();
+                    foreach (string exe in Settings.Split(Program)) { int pid = Programs.FindPid(exe, now, 0); if (pid != 0) chosen.Add(pid); }
+                    quiet.Change(now, chosen, hear);
+                }
                 ProgramFound = false;
                 return;
             }
@@ -422,6 +441,14 @@ namespace SquadTunes
             }
             Replace(keep);
             ProgramFound = pids.Count > 0;
+            if (hear >= 0)
+            {
+                bool louder = false;
+                if (!OnlyFriends) foreach (var s in sources) if (s.Stream.Boost > 1f / hear) { s.Stream.Boost = 1f / hear; louder = true; }
+                if (louder) Thread.Sleep(60); // the same order as below, so friends never get a loud burst
+                quiet.Change(tree, pids, hear);
+                if (!louder && !OnlyFriends && sources.Length > 0) Thread.Sleep(60); // sound from before the change must not be raised
+            }
             var quietPids = OnlyFriends ? pids : new List<int>();
             if (!OnlyFriends && quiet.Pending)
             {
@@ -429,21 +456,29 @@ namespace SquadTunes
                 Thread.Sleep(60);                               // let queued sound pass,
             }
             if (quiet.Pending) quiet.Restore(tree, quietPids);  // and only then return the real volume
-            foreach (var s in sources) if (OnlyFriends) s.Stream.Boost = quiet.Apply(tree, s.Pid);
+            var sounds = OnlyFriends ? null : AudioSessions.All();
+            foreach (var s in sources) s.Stream.Boost = OnlyFriends ? quiet.Apply(tree, s.Pid) : BoostOf(sounds, tree, s.Pid);
             foreach (string exe in missing)
             {
                 int pid = Programs.FindPid(exe, tree, 0);
                 // A program started by another chosen one is already inside its sound.
                 if (pid == 0 || pids.Exists(delegate(int p) { return p != pid && tree.IsInside(pid, p); })) continue;
                 var s = new Source { Exe = exe, Pid = pid, Buffer = new DriftBuffer(2, 1200) };
-                float boost = OnlyFriends ? quiet.Apply(tree, pid) : 1f;
+                float boost = OnlyFriends ? quiet.Apply(tree, pid) : BoostOf(sounds, tree, pid);
                 s.Stream = new CaptureStream("SquadTunes program", 2, s.Buffer, delegate(EventWaitHandle ready) { return Wasapi.OpenProcessLoopback(pid, ready); });
+                s.Stream.Failed = Wake;
                 s.Stream.Boost = boost;
                 s.Stream.Start();
                 keep.Add(s);
             }
             sources = keep.ToArray();
             Mixer.MusicOn = ProgramFound;
+        }
+
+        static float BoostOf(List<SessionInfo> sounds, ProcessTree tree, int pid)
+        {
+            float v = AudioSessions.Volume(sounds, tree, pid);
+            return v > 0 ? 1f / Math.Max(v, Whisper.Quiet) : 1f;
         }
 
         void Replace(List<Source> keep)

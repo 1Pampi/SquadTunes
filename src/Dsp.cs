@@ -142,7 +142,8 @@ namespace SquadTunes
         }
     }
 
-    // "Only friends hear": Windows plays the program 80 dB quieter, and the captured copy is raised back.
+    // Windows lowers the captured copy together with what the user hears, so the copy is raised back by the same amount.
+    // "Only friends hear" is the same thing with a volume 80 dB lower.
     static class Whisper
     {
         public const float Quiet = 0.0001f;
@@ -152,7 +153,7 @@ namespace SquadTunes
             if (gain <= 1f) return;
             float peak = 0;
             for (int i = 0; i < count; i++) peak = Math.Max(peak, Math.Abs(data[i]));
-            if (peak > Quiet * 1.5f) return; // this block was not lowered; raising it would blast everyone
+            if (peak * gain > 1.5f) return; // this block was not lowered; raising it would blast everyone
             for (int i = 0; i < count; i++) data[i] *= gain;
         }
     }

@@ -45,8 +45,12 @@ static class Shots
         e.TestSink = delegate { }; e.TestWithoutMic = true; e.MicWorking = true; e.Wake(); Pump(2500); Save(f, "2-ready");
         Call(f, "SetLive", true, false); Pump(2500); Console.WriteLine("music level " + e.Mixer.MusicLevel + ", program found " + e.ProgramFound + ", microphones " + e.Listening.Count + ", error " + e.LastError); ((Slider)f.GetType().GetField("musicSlider", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(f)).ShowLevel(0.3f); ((FlatButton)f.GetType().GetField("power", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(f)).ShowLevel(0.3f); Save(f, "3-live");
         Demo(f, set, e);
-        Call(f, "Page", true); Pump(300); Save(f, "4-options");
-        set.English = true; Call(f, "Build"); Pump(300); Save(f, "5-options-en"); Call(f, "Page", false); Pump(2500); Save(f, "6-live-en");
+        Call(f, "Page", Field(f, "phone")); Pump(2500); Save(f, "7-phone"); ((QrView)Field(f, "qr")).Show("http://192.168.1.10:47800/#" + new string('0', 32)); Save(f, "8-phone-on"); // a pretend address; no port is opened
+        Call(f, "Page", Field(f, "options")); Pump(300); Save(f, "4-options");
+        Call(f, "InstallUpdate"); Pump(6000); Console.WriteLine("update button: " + ((Control)Field(f, "updateButton")).Text); Save(f, "9-checked");
+        f.GetType().GetField("update", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(f, new Updater.Release { Version = new Version(9, 9, 9), Sha256 = "" }); Call(f, "ShowUpdate", new object[] { null }); Pump(300); Save(f, "10-update"); // pretend: not installed
+        f.GetType().GetField("update", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(f, null);
+        set.English = true; Call(f, "Build"); Pump(300); Save(f, "5-options-en"); Call(f, "Page", Field(f, "main")); Pump(2500); Save(f, "6-live-en");
         var p = Process.GetCurrentProcess();
         var v = p.TotalProcessorTime; Pump(5000); p.Refresh(); Console.WriteLine("open behind a game: cpu {0:F3}%", (p.TotalProcessorTime - v).TotalSeconds / 5 / Environment.ProcessorCount * 100);
         ShowWindow(f.Handle, 0); Pump(1000);

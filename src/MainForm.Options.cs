@@ -23,7 +23,7 @@ namespace SquadTunes
         void BuildOptions()
         {
             Put(options, new Label2 { Text = T("אפשרויות", "Options") }, M, 18, 300, 36, 22, true);
-            Put(options, new FlatButton { Text = T("חזרה", "Back") }, W - M - 104, 20, 104, 36, 14, false).Click += delegate { Page(false); };
+            Put(options, new FlatButton { Text = T("חזרה", "Back") }, W - M - 104, 20, 104, 36, 14, false).Click += delegate { Page(main); };
 
             var micCard = Put(options, new Card(), M, 78, Col, 50, 14, false);
             Put(micCard, new Label2 { Text = T("מיקרופון", "Microphone") }, 16, 9, 84, 30, 14, false);
@@ -55,14 +55,81 @@ namespace SquadTunes
 
             BuildKeys();
 
-            var about = new LinkLabel { LinkColor = Look.Text, ActiveLinkColor = Look.Live, ForeColor = Look.Dim, TextAlign = ContentAlignment.MiddleCenter, LinkBehavior = LinkBehavior.HoverUnderline };
-            string version = typeof(MainForm).Assembly.GetName().Version.ToString(3), update = T("בדיקת עדכונים", "Check for updates");
-            about.Text = T("גרסה ", "Version ") + version + "  ·  " + update;
-            about.Links.Clear();
-            about.Links.Add(about.Text.Length - update.Length, update.Length, HomeUrl);
-            about.LinkClicked += delegate(object s, LinkLabelLinkClickedEventArgs e) { OpenUrl((string)e.Link.LinkData); };
-            Put(options, about, M, 546, Col, 24, 13, false);
+            updateButton = Put(options, new FlatButton(), M, 543, 218, 30, 13, false);
+            updateButton.Click += delegate { InstallUpdate(); };
+            ShowUpdate(null);
+            shareButton = Put(options, new FlatButton { Text = T("שיתוף לחברים", "Share") }, M + 226, 543, Col - 226, 30, 13, false);
+            shareButton.Click += delegate { Share(); };
         }
+
+        FlatButton shareButton;
+
+        // Copies a message with a link that downloads the newest version right away.
+        void Share()
+        {
+            string text = T("SquadTunes: חברים שומעים את המוזיקה שלי בזמן משחק. חינם, ל־Windows 11.\nהורדה ישירה: ", "SquadTunes: friends hear my music while we play. Free, for Windows 11.\nDirect download: ") + Updater.Download;
+            bool ok = true;
+            try { Clipboard.SetDataObject(text, true, 5, 50); } catch (ExternalException) { ok = false; } // another program holds the clipboard
+            shareButton.Text = ok ? T("הקישור הועתק", "Link copied") : T("נסה שוב", "Try again");
+        }
+
+        // ---- updates --------------------------------------------------------
+
+        FlatButton updateButton;
+        Updater.Release? update;
+        bool updating;
+
+        void ShowUpdate(string text)
+        {
+            string version = T("גרסה ", "Version ") + typeof(MainForm).Assembly.GetName().Version.ToString(3) + "  ·  ";
+            updateButton.Text = text ?? (update == null ? version + T("בדיקת עדכון", "Check for an update") : T("לעדכן עכשיו לגרסה ", "Update now to version ") + update.Value.Version);
+            updateButton.Fill = update != null && !updating ? Look.Live : Look.Raised; updateButton.Ink = update != null && !updating ? Look.Ink : Look.Text;
+            updateButton.Invalidate();
+        }
+
+        // First press: looks for a new version. Second press: installs it and opens again.
+        void InstallUpdate()
+        {
+            if (updating) return;
+            updating = true;
+            var wanted = update;
+            ShowUpdate(wanted == null ? T("בודק...", "Checking...") : T("מוריד...", "Downloading..."));
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                string text = null;
+                bool done = false;
+                try
+                {
+                    if (wanted == null)
+                    {
+                        var r = Updater.Check();
+                        if (Updater.IsNewer(r.Version, typeof(MainForm).Assembly.GetName().Version)) update = r; else text = T("יש לך את הגרסה הכי חדשה", "You have the newest version");
+                    }
+                    else
+                    {
+                        int shown = -10;
+                        Updater.Install(wanted.Value, Application.ExecutablePath, delegate(int p) { if (p < shown + 10) return; shown = p; Later(delegate { ShowUpdate(T("מוריד... ", "Downloading... ") + p + "%"); }); });
+                        done = true;
+                    }
+                }
+                catch (System.Net.WebException) { text = T("אין חיבור לשרת, נסה שוב", "No connection, try again"); }
+                catch (System.IO.InvalidDataException) { text = T("הקובץ לא תקין, לא עדכנתי", "Bad file, nothing changed"); }
+                catch (System.IO.IOException) { text = T("העדכון נכשל. נסה שוב.", "The update failed. Try again."); }
+                catch (UnauthorizedAccessException) { text = T("אין הרשאה לעדכן בתיקייה", "No permission in this folder"); }
+                Later(delegate
+                {
+                    updating = false;
+                    if (!done) { ShowUpdate(text); return; }
+                    // The new version asks this one to close, so voice returns within seconds.
+                    settings.Save();
+                    ShowUpdate(T("נפתח מחדש...", "Opening again..."));
+                    try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, engine.Broadcasting ? "--live" : "") { UseShellExecute = false }); }
+                    catch (System.ComponentModel.Win32Exception) { ShowUpdate(T("מוכן. סגור ופתח מחדש", "Ready. Close and reopen")); }
+                });
+            });
+        }
+
+        void Later(MethodInvoker work) { try { BeginInvoke(work); } catch (InvalidOperationException) { } } // closing
 
         void BuildKeys()
         {

@@ -10,7 +10,11 @@ if not exist build mkdir build
 "%CSC%" /nologo /platform:x64 /codepage:65001 /out:build\chain.exe %ENGINE% tests\ChainTest.cs || exit /b 1
 "%CSC%" /nologo /platform:x64 /codepage:65001 /out:build\route.exe %ENGINE% tests\RouteTest.cs || exit /b 1
 for %%n in (levels recovery pair pair2) do copy /y build\probe.exe build\tone-%%n.exe >nul
+"%CSC%" /nologo /platform:x64 /codepage:65001 /out:build\remote.exe src\Remote.cs src\Qr.cs tests\RemoteTest.cs || exit /b 1
+"%CSC%" /nologo /platform:x64 /out:build\update.exe src\Updater.cs tests\UpdateTest.cs || exit /b 1
 build\tests.exe || exit /b 1
+build\update.exe || exit /b 1
+build\remote.exe || exit /b 1
 set FAILED=0
 del build\levels.code build\pair.code build\route.code 2>nul
 start "" /b cmd /v:on /c "build\chain.exe levels > build\levels.log & echo !errorlevel!> build\levels.code"

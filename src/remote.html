@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#121417">
+<title>SquadTunes</title>
+<style>
+:root { --back: #121417; --panel: #1c1f23; --line: #282c31; --raised: #32373d; --text: #f1efea; --dim: #a0a5a8; --live: #ff6b4a; --ink: #1c0e0a; --good: #4ede8c; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: var(--back); color: var(--text); font: 17px/1.4 system-ui, sans-serif; }
+main { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 14px; }
+h1 { font-size: 22px; margin: 0; } h2 { font-size: 17px; margin: 0 0 6px; }
+#status { color: var(--dim); min-height: 24px; } #status.on { color: var(--good); }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+button { font: inherit; color: inherit; border: 0; border-radius: 12px; background: none; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+#live { background: var(--live); color: var(--ink); font-weight: 700; font-size: 21px; min-height: 72px; width: 100%; } #live.on { background: var(--raised); color: var(--text); }
+#who { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; }
+#who button { min-height: 48px; color: var(--dim); font-weight: 600; } #who button[aria-pressed=true] { background: var(--text); color: var(--back); }
+label { display: flex; justify-content: space-between; } output { color: var(--dim); }
+input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: var(--live); }
+#programs button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 10px; text-align: start; }
+#programs button[aria-checked=true] { background: var(--raised); } #programs span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #programs small { color: var(--good); font-size: 14px; }
+i { width: 46px; height: 26px; border-radius: 13px; background: var(--raised); position: relative; flex: none; } [aria-checked=true] i { background: var(--live); }
+i::after { content: ""; position: absolute; top: 4px; inset-inline-start: 4px; width: 18px; height: 18px; border-radius: 9px; background: var(--dim); } [aria-checked=true] i::after { inset-inline-start: 24px; background: var(--ink); }
+.off main > :not(header) { opacity: .4; pointer-events: none; }
+</style>
+</head>
+<body class="off">
+<main>
+<header><h1>SquadTunes</h1><div id="status" role="status"></div></header>
+<button id="live"></button>
+<section id="who"><button id="everyone"></button><button id="friends"></button></section>
+<section>
+<label for="mine"><span id="mineText"></span><output id="mineValue"></output></label><input id="mine" type="range" min="5" max="100">
+<label for="theirs"><span id="theirsText"></span><output id="theirsValue"></output></label><input id="theirs" type="range" min="0" max="100">
+</section>
+<section><h2 id="what"></h2><div id="programs"></div></section>
+</main>
+<script>
+"use strict";
+const he = { start: "התחל שידור", stop: "עצור שידור", everyone: "כולם שומעים", friends: "רק החברים", mine: "עוצמה אצלי", theirs: "עוצמה אצל החברים", what: "מה החברים ישמעו?", playing: "מנגן", lost: "אין חיבור למחשב. בדוק ש־SquadTunes פתוחה ושהטלפון באותה רשת.", scan: "סרוק שוב את הקוד שבחלון הטלפון של SquadTunes." };
+const en = { start: "Start sharing", stop: "Stop sharing", everyone: "Everyone hears", friends: "Only friends", mine: "Volume for me", theirs: "Volume for friends", what: "What will friends hear?", playing: "Playing", lost: "Can't reach the computer. Check that SquadTunes is open and the phone is on the same network.", scan: "Scan the code in SquadTunes' phone window again." };
+const $ = id => document.getElementById(id);
+let words = he, state = null, held = 0, stopped = false, asking = 0;
+try { if (location.hash.length > 1) { localStorage.key1 = location.hash.slice(1); history.replaceState(null, "", "/"); } } catch (e) { }
+let key = ""; try { key = localStorage.key1 || ""; } catch (e) { }
+
+function problem(text) { document.body.className = "off"; $("status").className = ""; $("status").textContent = text; }
+async function send(path, method) {
+  const mine = ++asking, stop = new AbortController(), timer = setTimeout(() => stop.abort(), 5000);
+  try {
+    const r = await fetch(path, { method: method, headers: { "X-Key": key }, signal: stop.signal });
+    if (r.status === 403) { stopped = true; problem(words.scan); return; }
+    if (!r.ok) return;
+    const s = await r.json();
+    if (mine === asking) { state = s; draw(); } // an older answer must not undo a newer touch
+  } catch (e) { if (mine === asking) problem(words.lost); }
+  finally { clearTimeout(timer); }
+}
+const act = (a, v) => send("/do?a=" + a + "&v=" + encodeURIComponent(v), "POST");
+function draw() {
+  words = state.english ? en : he;
+  document.documentElement.lang = state.english ? "en" : "he"; document.documentElement.dir = state.english ? "ltr" : "rtl";
+  document.body.className = "";
+  $("status").textContent = state.status; $("status").className = state.sending ? "on" : "";
+  $("live").textContent = state.live ? words.stop : words.start; $("live").className = state.live ? "on" : "";
+  for (const id of ["everyone", "friends"]) { $(id).textContent = words[id]; $(id).setAttribute("aria-pressed", (id === "friends") === state.onlyFriends); }
+  $("what").textContent = words.what;
+  for (const id of ["mine", "theirs"]) { $(id + "Text").textContent = words[id]; if (Date.now() - held > 1500) { $(id).value = state[id]; $(id + "Value").textContent = state[id] + "%"; } }
+  const box = $("programs");
+  while (box.children.length > state.programs.length) box.lastChild.remove();
+  state.programs.forEach((p, i) => {
+    let b = box.children[i];
+    if (!b) { b = document.createElement("button"); b.setAttribute("role", "switch"); b.append(document.createElement("span"), document.createElement("small"), document.createElement("i")); b.onclick = () => act("program", b.dataset.exe); box.append(b); }
+    b.dataset.exe = p.exe; b.children[0].textContent = p.name; b.children[1].textContent = p.playing ? words.playing : ""; b.setAttribute("aria-checked", p.on);
+  });
+}
+$("live").onclick = () => state && act("live", state.live ? 0 : 1);
+$("everyone").onclick = () => act("who", "everyone"); $("friends").onclick = () => act("who", "friends");
+const waiting = {};
+for (const id of ["mine", "theirs"]) $(id).oninput = () => {
+  held = Date.now(); $(id + "Value").textContent = $(id).value + "%";
+  if (!waiting[id]) waiting[id] = setTimeout(() => { waiting[id] = 0; act(id, $(id).value); }, 120);
+};
+async function poll() { if (!stopped && !document.hidden && Date.now() - held > 1500) await send("/state", "GET"); setTimeout(poll, 1500); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !stopped) send("/state", "GET"); });
+if (key) poll(); else problem(words.scan);
+</script>
+</body>
+</html>
