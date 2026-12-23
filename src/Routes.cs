@@ -38,20 +38,19 @@ namespace SquadTunes
                 lastCable = cable;
                 foreach (string exe in wanted)
                 {
-                    int pid = Find(tree, exe);
-                    if (pid == 0) continue;
-                    string now = AppRoute.Microphone(pid);
+                    var pids = Find(tree, exe);
+                    if (pids.Count == 0) continue;
+                    string now = Current(pids);
                     if (now == cable) { if (!originals.ContainsKey(exe)) { originals[exe] = ""; Save(); } continue; }
                     originals[exe] = now;
-                    if (Save()) AppRoute.SetMicrophone(pid, cable);
+                    if (Save()) Set(pids, cable);
                 }
             }
             var done = new List<string>();
             foreach (var p in originals)
             {
                 if (cable != null && Array.IndexOf(wanted, p.Key) >= 0) continue;
-                int pid = Find(tree, p.Key);
-                if (pid != 0 && AppRoute.SetMicrophone(pid, p.Value)) done.Add(p.Key); // closed: again when it opens
+                if (Set(Find(tree, p.Key), p.Value)) done.Add(p.Key); // closed: again when it opens
             }
             if (done.Count == 0) return;
             foreach (string exe in done) originals.Remove(exe);
@@ -75,10 +74,26 @@ namespace SquadTunes
             hidden = null;
             Save();
         }
-        static int Find(ProcessTree tree, string exe)
+        static List<int> Find(ProcessTree tree, string exe)
         {
-            foreach (int pid in tree.Pids) if (tree.Name(pid) == exe) return tree.Root(pid);
-            return 0;
+            var pids = new List<int>();
+            foreach (int pid in tree.Pids) if (tree.Name(pid) == exe) pids.Add(pid);
+            return pids;
+        }
+
+        // Discord and browsers run as several processes, and Windows accepts the change only from those that use sound.
+        // The choice is stored for the program file, so one success is enough.
+        static bool Set(List<int> pids, string device)
+        {
+            bool ok = false;
+            foreach (int pid in pids) ok |= AppRoute.SetMicrophone(pid, device);
+            return ok;
+        }
+
+        static string Current(List<int> pids)
+        {
+            foreach (int pid in pids) { string s = AppRoute.Microphone(pid); if (s != "") return s; }
+            return "";
         }
 
         bool Save()

@@ -415,7 +415,10 @@ namespace SquadTunes
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == 0x0312) Press(m.WParam.ToInt32() - 1);
-            else if (m.Msg == App.ShowMessage) ShowUp();
+            else if (m.Msg == App.ShowMessage)
+            {
+                if (m.WParam.ToInt64() > App.Number) { quitting = true; BeginInvoke((MethodInvoker)Close); } else ShowUp();
+            }
             base.WndProc(ref m);
         }
 

@@ -11,12 +11,16 @@ static class RouteTest
     static int failed;
     static void Check(string n, bool ok, object i) { Console.WriteLine((ok ? "PASS " : "FAIL ") + n + "  [" + i + "]"); if (!ok) failed++; }
     static string Default() { string s = ""; for (int r = 0; r < 3; r++) { IMMDevice d; Wasapi.CreateEnumerator().GetDefaultAudioEndpoint(Wasapi.Capture, r, out d); s += Wasapi.FriendlyName(d) + "|"; } return s; }
-    static Process Open() { return Process.Start(new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Child), "child") { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true }); }
+    static Process Open() { return Process.Start(new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Child), "parent") { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true }); }
     static string Sees(Process p) { Thread.Sleep(250); p.StandardInput.WriteLine(); p.StandardInput.Flush(); return p.StandardOutput.ReadLine(); }
 
     [MTAThread]
     static int Main(string[] a)
     {
+        if (a.Length > 0 && a[0] == "parent") // like Discord: a silent main process whose helper uses the sound
+        {
+            Process.Start(new ProcessStartInfo(typeof(RouteTest).Assembly.Location, "child") { UseShellExecute = false }).WaitForExit(); return 0;
+        }
         if (a.Length > 0) { while (Console.ReadLine() != null) Console.WriteLine(Default()); return 0; }
         string folder = AppDomain.CurrentDomain.BaseDirectory, file = Path.Combine(folder, "route-test.txt"), before = Default(), cable = null;
         File.Copy(typeof(RouteTest).Assembly.Location, Path.Combine(folder, Child), true); File.Delete(file);

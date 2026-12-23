@@ -10,7 +10,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SquadTunes")]
 [assembly: AssemblyDescription("Share one program's sound with friends in voice chat")]
 [assembly: AssemblyProduct("SquadTunes")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
 
 namespace SquadTunes
 {
@@ -20,13 +20,20 @@ namespace SquadTunes
         [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr window, int message, IntPtr w, IntPtr l);
         public static readonly int ShowMessage = RegisterWindowMessageW("SquadTunes.Show");
 
+        public static int Number { get { var v = typeof(App).Assembly.GetName().Version; return v.Major * 10000 + v.Minor * 100 + v.Build; } }
+
         [STAThread]
         static void Main(string[] args)
         {
             bool first;
             using (var once = new Mutex(true, "Local\\SquadTunes.Single", out first))
             {
-                if (!first) { PostMessageW(new IntPtr(0xFFFF), ShowMessage, IntPtr.Zero, IntPtr.Zero); return; }
+                if (!first)
+                {
+                    // An older copy closes and makes room; the same version only shows its window.
+                    PostMessageW(new IntPtr(0xFFFF), ShowMessage, new IntPtr(Number), IntPtr.Zero);
+                    try { if (!once.WaitOne(6000)) return; } catch (AbandonedMutexException) { }
+                }
                 System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
