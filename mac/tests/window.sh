@@ -4,20 +4,7 @@
 set -u
 [ "${CI:-}" = true ] || { echo "Only for a temporary test machine."; exit 1; }
 cd "$(dirname "$0")/.."; T=$(mktemp -d); W=build/tool/tool; APP=build/SquadTunes.app; FAILED=0
-trap 'pkill -9 -x SquadTunes; kill $(jobs -p) 2>/dev/null; wait 2>/dev/null; rm -rf "$T"' EXIT
-check() { if [ "$2" = 1 ]; then echo "PASS $1  [$3]"; else echo "FAIL $1  [$3]"; FAILED=1; fi; }
-near() { awk -v a="$1" -v b="$2" 'BEGIN{print (a + 0 == a && b > 0 && a / b > 0.9 && a / b < 1.1) ? 1 : 0}'; }
-none() { awk -v a="$1" 'BEGIN{print (a + 0 == a && a < 0.002) ? 1 : 0}'; }
-now() { perl -MTime::HiRes=time -e 'print time'; }
-level() { $W level "$T/$1.raw" "$(echo "$2 - $T0" | bc)" 1.5 "$3"; }
-events() { osascript -e 'tell application "System Events" to tell process "SquadTunes"' "$@" -e 'end tell' 2>&1; }
-texts() { events -e 'set r to ""' -e 'repeat with e in (entire contents of window 1)' -e 'try' -e 'set r to r & (value of e as text) & "|"' -e 'end try' -e 'end repeat' -e 'return r'; }
-press() { events -e 'repeat with w in windows' -e 'repeat with e in (entire contents of w)' -e 'try' -e "if role of e is \"AXButton\" and (name of e is \"$1\" or description of e is \"$1\") then" -e 'click e' -e 'return "pressed"' -e 'end if' -e 'end try' -e 'end repeat' -e 'end repeat' -e 'return "no button"'; }
-picture() {
-  set -- "$1" $(events -e 'set p to position of window 1' -e 'set s to size of window 1' -e 'return ((item 1 of p) as text) & " " & (item 2 of p) & " " & (item 1 of s) & " " & (item 2 of s)')
-  screencapture -x -R "$2,$3,$4,$5" "$T/$1.png" && sips -Z 700 -s format jpeg -s formatOptions 50 "$T/$1.png" --out "build/$1.jpg" > /dev/null; echo "picture $1: window $2 $3 $4 $5, $(stat -f %z "build/$1.jpg") bytes"
-}
-start() { open -n $APP --args -language "$1"; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; [ "$(events -e 'return count of windows')" = 1 ] && break; done; sleep 1; }
+. tests/common.sh
 if [ "${1:-}" = first ]; then start he; picture missing; exit 0; fi
 
 cp $W "$T/player"; $W usual "BlackHole 16ch" "BlackHole 64ch"

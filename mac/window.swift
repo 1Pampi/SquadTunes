@@ -22,6 +22,18 @@ extension Color {
     @Published private(set) var status = ""
     @Published private(set) var good = false
     @Published private(set) var quiet = false // the chosen program plays and nothing arrives: maybe there is no permission
+    @Published var clipWho = UserDefaults.standard.integer(forKey: "clipWho") { didSet { UserDefaults.standard.set(clipWho, forKey: "clipWho") } } // 0 everyone, 1 friends, 2 me
+    @Published var clipVolume = UserDefaults.standard.object(forKey: "clips") as? Double ?? 0.7 { didSet { UserDefaults.standard.set(clipVolume, forKey: "clips") } }
+    @Published private(set) var playing: Set<String> = []
+    @Published private(set) var boardNote = ""
+    @Published var draft: Draft?
+    @Published var phoneOpen = false
+    @Published var remoteOn = UserDefaults.standard.bool(forKey: "remote") { didSet { UserDefaults.standard.set(remoteOn, forKey: "remote"); keepRemote() } }
+    @Published private(set) var remoteLink: String?
+    @Published private(set) var remoteProblem = ""
+    let board = Board(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("SquadTunes/board"))
+    private struct Sound { let place: Int?, player: AVAudioPlayer?, until: Date }
+    private var sounds: [String: Sound] = [:], remote: Remote?, phoneStatus = "off", ticks = 0
     @Published var sharing = false { didSet { look() } }
     @Published var onlyFriends = UserDefaults.standard.bool(forKey: "onlyFriends") { didSet { UserDefaults.standard.set(onlyFriends, forKey: "onlyFriends"); look() } }
     @Published var volume = UserDefaults.standard.object(forKey: "volume") as? Double ?? 0.5 { didSet { UserDefaults.standard.set(volume, forKey: "volume"); engine?.levels.pointee.music = Float(volume) } }
@@ -34,6 +46,7 @@ extension Color {
         if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { AVCaptureDevice.requestAccess(for: .audio) { _ in Task { @MainActor in self.look() } } }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated { self.tick() } }
         timer?.tolerance = 0.3
+        if remoteOn { keepRemote() }
         look()
     }
 
@@ -48,11 +61,112 @@ extension Color {
         look()
     }
 
-    func end() { timer?.invalidate(); engine?.stop() }
+    func end() { timer?.invalidate(); stopClips(); remote?.stop(); engine?.stop() }
+
+    // The sound board.
+
+    /// A second press stops the clip.
+    func play(_ id: String) {
+        if sounds[id] != nil { return finish(id) }
+        guard let c = board.find(id), let data = try? Data(contentsOf: board.sound(id)), data.count > 44 else { return }
+        var place: Int?, player: AVAudioPlayer?
+        if clipWho != 2, let e = engine {
+            let samples = data.dropFirst(44).withUnsafeBytes { raw in (0..<raw.count / 2).map { Float(Int16(littleEndian: raw.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self))) / 32768 } }
+            place = e.play(samples, Float(clipVolume))
+        }
+        if clipWho != 1 {
+            player = try? AVAudioPlayer(data: data)
+            player?.volume = Float(clipVolume)
+            player?.play()
+        }
+        if place == nil && player == nil { boardNote = say("עוד אין מי שישמע. היכנס לשיחה בדיסקורד או במשחק.", "Nobody can hear it yet. Join a call in Discord or a game."); return }
+        if !boardNote.isEmpty { boardNote = "" }
+        sounds[id] = Sound(place: place, player: player, until: Date().addingTimeInterval(c.seconds + 0.2))
+        playing.insert(id)
+        DispatchQueue.main.asyncAfter(deadline: .now() + c.seconds + 0.3) { MainActor.assumeIsolated { if let s = self.sounds[id], s.until < Date() { self.finish(id) } } }
+    }
+
+    private func finish(_ id: String) {
+        guard let s = sounds.removeValue(forKey: id) else { return }
+        if let p = s.place { engine?.end(p) }
+        s.player?.stop()
+        playing.remove(id)
+    }
+
+    func stopClips() { for id in Array(sounds.keys) { finish(id) } }
+
+    func edit(file: URL) { draft = Draft(id: "", name: String(file.deletingPathExtension().lastPathComponent.prefix(40)), url: file, picture: nil) }
+    func edit(saved: Saved) { draft = Draft(id: saved.id, name: saved.name, url: board.sound(saved.id), picture: board.picture(saved.id)) }
+    func closeEditor() { draft?.quiet(); draft = nil }
+
+    func keep(_ d: Draft) {
+        stopClips()
+        guard let c = board.put(d.id, d.name, d.result) else { d.note = say("השמירה לא הצליחה. ייתכן שהלוח מלא (60 קטעים).", "It was not saved. The board may be full (60 clips)."); return }
+        if d.pictureChanged { board.setPicture(c.id, d.picture) }
+        closeEditor()
+    }
+
+    @discardableResult private func saveLast() -> Saved? {
+        let s = engine?.lastSeconds() ?? []
+        return s.isEmpty ? nil : board.put("", "", s)
+    }
+
+    func keepLast() {
+        guard let c = saveLast() else { boardNote = say("עוד לא שידרת כלום לשמור.", "You have not shared anything yet."); return }
+        boardNote = ""
+        edit(saved: c)
+    }
+
+    // The phone.
+
+    /// Starts, stops or moves the phone's server.
+    private func keepRemote() {
+        let address = remoteOn ? Remote.home() : nil, saved = UserDefaults.standard.string(forKey: "remoteKey") ?? ""
+        let key = saved.count == 32 ? saved : (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+        if key != saved && remoteOn { UserDefaults.standard.set(key, forKey: "remoteKey") }
+        if let r = remote, r.address != address || r.key != key || r.failed { r.stop(); remote = nil; if r.failed { return tell(nil, say("השלט לא נפתח. ייתכן שתוכנה אחרת תופסת את המקום שלו.", "The remote did not start. Another program may be using its place.")) } }
+        if let a = address, remote == nil, let u = Bundle.main.url(forResource: "window", withExtension: "html"), let page = try? Data(contentsOf: u) {
+            remote = try? Remote(address: a, key: key, page: page) { [weak self] in self?.fromPhone($0, $1) }
+        }
+        tell(remote?.link, remoteOn && address == nil ? say("המק לא מחובר לרשת ביתית.", "This Mac is not in a home network.") : "")
+    }
+
+    private func tell(_ link: String?, _ problem: String) {
+        if remoteLink != link { remoteLink = link }
+        if remoteProblem != problem { remoteProblem = problem }
+    }
+
+    func newKey() { UserDefaults.standard.set("", forKey: "remoteKey"); keepRemote() }
+
+    /// Only these commands; none of them changes or reads files, except saving the last 30 seconds.
+    private func fromPhone(_ action: String, _ value: String) -> [String: Any]? {
+        let number = Double(value).flatMap { (0...100).contains($0) ? $0 / 100 : nil }
+        switch action {
+        case "state": break
+        case "live": sharing = value == "1" && !chosen.isEmpty
+        case "who": onlyFriends = value == "friends"
+        case "theirs": guard let n = number else { return nil }; volume = n
+        case "program": guard rows.contains(where: { $0.name == value }) else { return nil }; choose(value)
+        case "clip": guard board.find(value) != nil else { return nil }; play(value)
+        case "clipstop": stopClips()
+        case "clipsave": let c = saveLast(); return phoneState().merging(["saved": c?.id ?? ""]) { $1 }
+        case "picture": return ["picture": board.picture(value).map { "data:image/jpeg;base64," + $0.base64EncodedString() } ?? ""]
+        default: return nil
+        }
+        return phoneState()
+    }
+
+    private func phoneState() -> [String: Any] {
+        ["english": !hebrew, "live": sharing, "status": phoneStatus, "names": listeners, "onlyFriends": onlyFriends, "theirs": Int((volume * 100).rounded()),
+         "programs": rows.map { ["exe": $0.name, "name": $0.name, "playing": $0.plays, "on": $0.chosen] as [String: Any] },
+         "clips": board.list.map { ["id": $0.id, "name": $0.name, "picture": $0.picture, "seconds": $0.seconds, "playing": playing.contains($0.id)] as [String: Any] }]
+    }
 
     private func tick() {
         let silent = sharing && engine?.running == true && rows.contains { $0.chosen && $0.plays } && (engine?.levels.pointee.musicPeak ?? 0) < 0.0005
         silence = silent ? silence + 1 : 0
+        ticks += 1
+        if remoteOn && ticks % 5 == 0 { keepRemote() }
         look()
     }
 
@@ -92,6 +206,7 @@ extension Color {
         if self.need != need { self.need = need }
         if self.status != status { self.status = status }
         if self.good != good { self.good = good }
+        phoneStatus = !sharing ? (chosen.isEmpty ? "choose" : "off") : listeners.isEmpty ? "noone" : chosen.isEmpty ? "choose" : engine?.running != true ? "nosound" : good ? "sending" : "silent"
         if self.rows != rows { self.rows = rows }
         if quiet != (silence > 4) { quiet = silence > 4 }
     }
@@ -119,17 +234,29 @@ struct Main: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "SquadTunes").font(.system(size: 22, weight: .bold))
+                HStack {
+                    Text(verbatim: "SquadTunes").font(.system(size: 22, weight: .bold))
+                    Spacer()
+                    if model.need == .nothing { Button(say("שלט מהטלפון", "Phone remote")) { model.phoneOpen = true }.buttonStyle(Key(height: 34)).frame(width: 130) }
+                }
                 if model.need == .nothing { Text(model.status).foregroundStyle(model.good ? Color.good : .dim).font(.system(size: 15)).accessibilityIdentifier("status") }
             }
             switch model.need {
             case .blackhole: missing
             case .microphone: refused
-            case .nothing: controls
+            case .nothing:
+                Button(model.sharing ? say("עצור שידור", "Stop sharing") : say("התחל שידור", "Start sharing")) { model.sharing.toggle() }
+                    .buttonStyle(Key(fill: model.sharing ? .raised : .live, ink: model.sharing ? .bright : .ink, height: 64, font: .system(size: 20, weight: .bold)))
+                HStack(alignment: .top, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 14) { controls }.frame(width: 404)
+                    BoardCard(model: model, board: model.board).frame(width: 404)
+                }
             }
         }
-        .padding(18).frame(width: 440).frame(maxHeight: .infinity, alignment: .top)
+        .padding(18).frame(width: model.need == .nothing ? 858 : 440).frame(maxHeight: .infinity, alignment: .top)
         .background(Color.back).foregroundStyle(Color.bright).environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight).preferredColorScheme(.dark)
+        .sheet(item: $model.draft) { Editor(draft: $0, model: model) }
+        .sheet(isPresented: $model.phoneOpen) { Phone(model: model) }
     }
 
     private var missing: some View {
@@ -151,8 +278,6 @@ struct Main: View {
     }
 
     @ViewBuilder private var controls: some View {
-        Button(model.sharing ? say("עצור שידור", "Stop sharing") : say("התחל שידור", "Start sharing")) { model.sharing.toggle() }
-            .buttonStyle(Key(fill: model.sharing ? .raised : .live, ink: model.sharing ? .bright : .ink, height: 64, font: .system(size: 20, weight: .bold)))
         HStack(spacing: 6) {
             side(say("כולם שומעים", "Everyone hears"), false)
             side(say("רק החברים", "Only friends"), true)
@@ -238,6 +363,7 @@ struct Main: View {
     }
 
     @objc func open() { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
+    func application(_ app: NSApplication, open urls: [URL]) { if window != nil { open() }; if let u = urls.first(where: \.isFileURL) { model.edit(file: u) } } // dropped on the icon
     @objc func toggle() { model.sharing.toggle() }
     // Closing the window must not cut the voice in the middle of a call.
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { false }

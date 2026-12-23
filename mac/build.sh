@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")"; mkdir -p build/tool
 A=build/SquadTunes.app/Contents; rm -rf build/SquadTunes.app; mkdir -p $A/MacOS $A/Resources build/icon.iconset
 for c in arm64 x86_64; do
-  swiftc -O -swift-version 5 -target $c-apple-macos14.4 audio.swift engine.swift window.swift main.swift -o build/squadtunes-$c -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist &
+  swiftc -O -swift-version 5 -target $c-apple-macos14.4 audio.swift engine.swift window.swift board.swift remote.swift main.swift -o build/squadtunes-$c -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist &
 done
 cp tests/tool.swift build/tool/main.swift
 swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos14.4" audio.swift build/tool/main.swift -o build/tool/tool -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist
@@ -15,5 +15,5 @@ for s in 16 32 128 256; do
   sips -z $((s * 2)) $((s * 2)) ../docs/logo.png --out build/icon.iconset/icon_${s}x$s@2x.png > /dev/null
 done
 iconutil -c icns build/icon.iconset -o $A/Resources/SquadTunes.icns
-cp Info.plist $A/; cp ../LICENSE $A/Resources/
+cp Info.plist $A/; cp ../LICENSE ../linux/window.html $A/Resources/
 codesign -s - -f build/SquadTunes.app; codesign -s - -f build/tool/tool

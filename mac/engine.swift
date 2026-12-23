@@ -6,12 +6,21 @@
 import CoreAudio
 import Foundation
 
+/// A clip of the sound board on its way to friends. The sound thread moves it on; it is freed only after that thread let it go.
+struct Clip {
+    let data: UnsafeMutablePointer<Float>, count: Int, step: Double
+    var at = 0.0, loud: Float, ending = false
+}
+
 /// Read by the sound thread, so it is plain memory: no locks and no Swift objects there.
 struct Levels {
     var music: Float = 0.5, voice: Float = 1
     var width: Float = 1 // the tap makes the music weaker by the pairs of channels that its device has, so this returns it
     var musicNow: Float = 0, voiceNow: Float = 0
     var musicPeak: Float = 0, voicePeak: Float = 0
+    let clips: UnsafeMutablePointer<UnsafeMutablePointer<Clip>?> // four places
+    let last: UnsafeMutablePointer<Float>, lastSize: Int // the last 30 seconds of the music, round and round
+    var lastAt = 0
 }
 
 @available(macOS 14.4, *)
@@ -29,10 +38,44 @@ final class Engine {
         self.friends = friends
         self.programs = programs
         self.onlyFriends = onlyFriends
-        levels.initialize(to: Levels(music: music))
+        let clips = UnsafeMutablePointer<UnsafeMutablePointer<Clip>?>.allocate(capacity: 4), size = Int(friends.rate) * 30
+        clips.initialize(repeating: nil, count: 4)
+        let last = UnsafeMutablePointer<Float>.allocate(capacity: max(1, size))
+        last.initialize(repeating: 0, count: max(1, size))
+        levels.initialize(to: Levels(music: music, clips: clips, last: last, lastSize: max(1, size)))
     }
 
-    deinit { stop(); levels.deallocate() }
+    deinit { stop(); levels.pointee.clips.deallocate(); levels.pointee.last.deallocate(); levels.deallocate() }
+
+    /// Friends hear it now. False: nobody listens, or four clips already play. samples: `RATE`, one channel.
+    func play(_ samples: [Float], _ loud: Float) -> Int? {
+        guard running, !samples.isEmpty, let place = (0..<4).first(where: { levels.pointee.clips[$0] == nil }) else { return nil }
+        let data = UnsafeMutablePointer<Float>.allocate(capacity: samples.count), clip = UnsafeMutablePointer<Clip>.allocate(capacity: 1)
+        data.initialize(from: samples, count: samples.count)
+        clip.initialize(to: Clip(data: data, count: samples.count, step: 48000 / max(1, friends.rate), loud: loud))
+        levels.pointee.clips[place] = clip
+        return place
+    }
+
+    /// Fades it out, and frees it when the sound thread surely does not use it.
+    func end(_ place: Int) {
+        guard let clip = levels.pointee.clips[place] else { return }
+        clip.pointee.ending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [self] in
+            if levels.pointee.clips[place] == clip { levels.pointee.clips[place] = nil }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { clip.pointee.data.deallocate(); clip.deallocate() }
+        }
+    }
+
+    /// The last 30 seconds that were shared, at `RATE`. Empty: nothing was heard.
+    func lastSeconds() -> [Float] {
+        let size = levels.pointee.lastSize, at = levels.pointee.lastAt, count = min(at, size)
+        let s = (0..<count).map { levels.pointee.last[(at - count + $0) % size] }
+        guard let first = s.firstIndex(where: { abs($0) > 0.001 }) else { return [] }
+        let heard = Array(s[first...]), step = friends.rate / 48000
+        if step == 1 { return heard }
+        return (0..<Int(Double(heard.count) / step)).map { heard[min(heard.count - 1, Int(Double($0) * step))] }
+    }
 
     private var wanted: [AudioObjectID] {
         Program.all.filter { p in programs.contains { $0.caseInsensitiveCompare(p.name) == .orderedSame } }.map(\.object).sorted()
@@ -93,19 +136,35 @@ final class Engine {
         let voice = mic.mData?.assumingMemoryBound(to: Float.self), song = music.mData?.assumingMemoryBound(to: Float.self)
         let voiceFrames = Int(mic.mDataByteSize) / 4 / max(1, micWide), songFrames = Int(music.mDataByteSize) / 4 / max(1, musicWide)
         var musicTop: Float = 0, voiceTop: Float = 0
+        let clips = levels.pointee.clips, places = (clips[0], clips[1], clips[2], clips[3])
         for f in 0..<frames {
             levels.pointee.musicNow += (levels.pointee.music * levels.pointee.width - levels.pointee.musicNow) * 0.001
             levels.pointee.voiceNow += (levels.pointee.voice - levels.pointee.voiceNow) * 0.001
             let v = voice != nil && f < voiceFrames ? voice![f * micWide] * levels.pointee.voiceNow : 0
             voiceTop = max(voiceTop, abs(v))
+            let k = next(places.0) + next(places.1) + next(places.2) + next(places.3)
+            if let s = song, f < songFrames {
+                levels.pointee.last[levels.pointee.lastAt % levels.pointee.lastSize] = (s[f * musicWide] + s[f * musicWide + musicWide - 1]) / 2 * levels.pointee.width
+                levels.pointee.lastAt += 1
+            }
             for c in 0..<min(2, wide) {
                 let m = song != nil && f < songFrames ? song![f * musicWide + min(c, musicWide - 1)] * levels.pointee.musicNow : 0
                 musicTop = max(musicTop, abs(m))
-                out[f * wide + c] = max(-0.98, min(0.98, v + m))
+                out[f * wide + c] = max(-0.98, min(0.98, v + m + k))
             }
         }
         levels.pointee.musicPeak = max(musicTop, levels.pointee.musicPeak * 0.95)
         levels.pointee.voicePeak = max(voiceTop, levels.pointee.voicePeak * 0.95)
+    }
+
+    @inline(__always) private static func next(_ clip: UnsafeMutablePointer<Clip>?) -> Float {
+        guard let c = clip else { return 0 }
+        let i = Int(c.pointee.at)
+        if i + 1 >= c.pointee.count { return 0 }
+        if c.pointee.ending { c.pointee.loud = max(0, c.pointee.loud - 0.001) }
+        let part = Float(c.pointee.at - Double(i)), v = c.pointee.data[i] * (1 - part) + c.pointee.data[i + 1] * part
+        c.pointee.at += c.pointee.step
+        return v * c.pointee.loud
     }
 
     func stop() {

@@ -158,6 +158,7 @@ function draw() {
   $("live").textContent = state.live ? words.stop : words.start; $("live").className = state.live ? "on" : ""; $("live").disabled = state.status === "choose";
   for (const id of ["everyone", "friends"]) { $(id).textContent = words[id]; $(id).setAttribute("aria-pressed", (id === "friends") === state.onlyFriends); }
   for (const id of ["what", "where", "board", "clipsave", "clipstop", "add", "more", "close", "quit", "newkey", "keysTitle", "keysNote", "listen", "frame", "noPicture", "save", "cancel", "before", "after"]) if (id !== "listen" || !heard) $(id).textContent = words[id];
+  $("mine").hidden = document.querySelector("label[for=mine]").hidden = !("mine" in state);
   for (const id of ["mine", "theirs", "clipVolume"]) if (id in state) { $(id + "Text").textContent = words[id]; if (Date.now() - held > 1500) { $(id).value = state[id]; $(id + "Value").textContent = state[id] + "%"; } }
   $("mine").disabled = state.onlyFriends;
   rows($("programs"), state.programs, "program", p => p.playing ? words.playing : ""); $("noPrograms").textContent = state.programs.length ? "" : words.noPrograms;
