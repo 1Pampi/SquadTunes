@@ -86,7 +86,9 @@ static class Tests
         var t = new Settings(f); t.Load();
         Check("settings round trip", t.Program == "chrome.exe" && Math.Abs(t.MusicVolume - 0.37f) < 1e-5 && t.OnlyFriends && t.English && t.Keys[0] == 0x70, t.Program);
         System.IO.File.WriteAllText(f, "music=banana\nmic=99\nkey0=\n=\n???"); t = new Settings(f); t.Load();
-        Check("damaged settings file is safe", t.MusicVolume <= 1 && t.MicVolume <= 2, t.MusicVolume + " " + t.MicVolume);
+        Check("damaged settings file is safe", t.MusicVolume <= 1, t.MusicVolume);
+        System.IO.File.WriteAllText(f, "mic=0\nkey4=458797\nmusic=0.25"); t = new Settings(f); t.Load();
+        Check("settings of older versions still load", t.MusicVolume == 0.25f && t.Keys.Length == 4, t.MusicVolume);
         System.IO.File.Delete(f);
     }
     static void Watching()

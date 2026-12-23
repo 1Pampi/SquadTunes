@@ -15,10 +15,10 @@ namespace SquadTunes
 
         public string Program = "", MicId = "", Targets = "discord.exe;cs2.exe";
         public int X = int.MinValue, Y;
-        public float MusicVolume = 0.5f, MicVolume = 1f;
+        public float MusicVolume = 0.5f;
         public bool OnlyFriends, Duck = true, Cue = true, English, AutoBroadcast, HideOnClose = true, TipShown, InStartMenu = true, KeepDevices = true;
         public string[] Devices = new string[6];
-        // Order: broadcast, who hears, louder, quieter, microphone.
+        // Order: broadcast, who hears, louder, quieter.
         public readonly int[] Keys = DefaultKeys();
 
         readonly string file;
@@ -38,7 +38,7 @@ namespace SquadTunes
         {
             const System.Windows.Forms.Keys m = System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Alt;
             return new[] { (int)(m | System.Windows.Forms.Keys.Home), (int)(m | System.Windows.Forms.Keys.End),
-                (int)(m | System.Windows.Forms.Keys.PageUp), (int)(m | System.Windows.Forms.Keys.PageDown), (int)(m | System.Windows.Forms.Keys.Insert) };
+                (int)(m | System.Windows.Forms.Keys.PageUp), (int)(m | System.Windows.Forms.Keys.PageDown) };
         }
 
         public void Load()
@@ -61,7 +61,6 @@ namespace SquadTunes
             int x, y;
             if (map.TryGetValue("x", out v) && int.TryParse(v, out x) && map.TryGetValue("y", out v) && int.TryParse(v, out y)) { X = x; Y = y; }
             MusicVolume = Number(map, "music", MusicVolume, 1f);
-            MicVolume = Number(map, "mic", MicVolume, 2f);
             OnlyFriends = Flag(map, "onlyFriends", OnlyFriends);
             Duck = Flag(map, "duck", Duck);
             Cue = Flag(map, "cue", Cue);
@@ -83,7 +82,7 @@ namespace SquadTunes
         {
             var c = CultureInfo.InvariantCulture;
             var lines = new List<string> {
-                "program=" + Program, "targets=" + Targets, "micId=" + MicId, "music=" + MusicVolume.ToString(c), "mic=" + MicVolume.ToString(c),
+                "program=" + Program, "targets=" + Targets, "micId=" + MicId, "music=" + MusicVolume.ToString(c),
                 "onlyFriends=" + OnlyFriends, "duck=" + Duck, "cue=" + Cue, "english=" + English,
                 "autoBroadcast=" + AutoBroadcast, "hideOnClose=" + HideOnClose, "tipShown=" + TipShown, "startMenu=" + InStartMenu, "keepDevices=" + KeepDevices };
             if (X != int.MinValue) { lines.Add("x=" + X); lines.Add("y=" + Y); }

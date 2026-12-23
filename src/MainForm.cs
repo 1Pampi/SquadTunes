@@ -30,13 +30,12 @@ namespace SquadTunes
         readonly Icon iconIdle = LoadIcon("app.ico", SystemInformation.SmallIconSize), iconLive = LoadIcon("live.ico", SystemInformation.SmallIconSize);
 
         Panel main, options;
-        Label2 status, musicValue, micValue, hint;
+        Label2 status, musicValue, hint;
         ProgramList programs, voices;
         Choice everyone, friends;
-        Slider musicSlider, micSlider;
-        Toggle micToggle;
+        Slider musicSlider;
         FlatButton power, test;
-        MenuItem trayPower, trayFriends, trayMic;
+        MenuItem trayPower, trayFriends;
         DateTime liveSince, tapeUntil;
         int directTicks;
         bool taping, listing, quitting, startHidden, building;
@@ -129,29 +128,24 @@ namespace SquadTunes
             programs.NoteInk = delegate { return Look.Good; };
             programs.Switched = delegate(ProgramInfo p) { settings.Program = Settings.Switch(settings.Program, p.Exe); Push(); RefreshStatus(); };
 
-            var there = Put(main, new Card(), Second, 78, Col, 168, 14, false);
+            var there = Put(main, new Card(), Second, 78, Col, 236, 14, false);
             Put(there, new Label2 { Text = where }, 16, 10, Col - 32, 28, 16, true);
-            voices = AddList(there, 118, where);
+            voices = AddList(there, 186, where);
             voices.IsOn = delegate(ProgramInfo p) { return Settings.Has(settings.Targets, p.Exe); };
             voices.Note = VoiceNote;
             voices.NoteInk = delegate(ProgramInfo p) { bool ours; return engine.Listening.TryGetValue(p.Exe, out ours) ? ours ? Look.Good : Look.Live : Look.Dim; };
             voices.Switched = delegate(ProgramInfo p) { settings.Targets = Settings.Switch(settings.Targets, p.Exe); directTicks = 0; Push(); };
 
-            var who = Put(main, new Card(), Second, 258, Col, 46, 14, false);
+            var who = Put(main, new Card(), Second, 326, Col, 46, 14, false);
             everyone = Put(who, new Choice { Text = T("כולם שומעים", "Everyone hears"), Checked = !settings.OnlyFriends }, 6, 6, 168, 34, 14, true);
             friends = Put(who, new Choice { Text = T("רק החברים", "Only friends"), Checked = settings.OnlyFriends }, 176, 6, 168, 34, 14, true);
             friends.CheckedChanged += delegate { if (building || settings.OnlyFriends == friends.Checked) return; settings.OnlyFriends = friends.Checked; Push(); };
 
-            var vol = Put(main, new Card(), Second, 316, Col, 146, 14, false);
+            var vol = Put(main, new Card(), Second, 384, Col, 78, 14, false);
             Put(vol, new Label2 { Text = T("מוזיקה לחברים", "Music to friends") }, 16, 10, 220, 24, 14, false);
             musicValue = Put(vol, new Label2 { ForeColor = Look.Dim, Center = true }, 282, 10, 56, 24, 14, false);
             musicSlider = Put(vol, new Slider { Max = 1f, Value = settings.MusicVolume, AccessibleName = T("מוזיקה לחברים", "Music to friends") }, 6, 34, 338, 28, 14, false);
             musicSlider.Changed += delegate { settings.MusicVolume = musicSlider.Value; Push(); };
-            micToggle = Put(vol, new Toggle { Text = T("המיקרופון שלי", "My microphone"), Checked = engine.Mixer.MicOn }, 12, 74, 262, 28, 14, false);
-            micToggle.CheckedChanged += delegate { engine.Mixer.MicOn = micToggle.Checked; };
-            micValue = Put(vol, new Label2 { ForeColor = Look.Dim, Center = true }, 282, 76, 56, 24, 14, false);
-            micSlider = Put(vol, new Slider { Max = 2f, Value = settings.MicVolume, AccessibleName = T("עוצמת המיקרופון", "Microphone volume") }, 6, 104, 338, 28, 14, false);
-            micSlider.Changed += delegate { settings.MicVolume = micSlider.Value; Push(); };
 
             power = Put(main, new FlatButton { Corner = 14 }, M, 476, W - 2 * M - 192, 62, 19, true);
             power.Click += delegate
@@ -179,10 +173,9 @@ namespace SquadTunes
             menu.MenuItems.Add("-");
             trayPower = menu.MenuItems.Add(T("שידור לחברים", "Share with friends"), delegate { SetLive(!engine.Broadcasting, false); });
             trayFriends = menu.MenuItems.Add(T("רק החברים שומעים", "Only friends hear"), delegate { SwitchWho(false); });
-            trayMic = menu.MenuItems.Add(T("המיקרופון שלי", "My microphone"), delegate { micToggle.Checked = !micToggle.Checked; });
             menu.MenuItems.Add("-");
             menu.MenuItems.Add(T("יציאה", "Quit"), delegate { quitting = true; Close(); });
-            menu.Popup += delegate { trayPower.Checked = engine.Broadcasting; trayFriends.Checked = settings.OnlyFriends; trayMic.Checked = micToggle.Checked; };
+            menu.Popup += delegate { trayPower.Checked = engine.Broadcasting; trayFriends.Checked = settings.OnlyFriends; };
             tray.ContextMenu = menu;
         }
 
@@ -196,9 +189,8 @@ namespace SquadTunes
             engine.KeepDevices = settings.KeepDevices; engine.Program = settings.Program; engine.Targets = settings.Targets;
             engine.MicId = settings.MicId; engine.OnlyFriends = settings.OnlyFriends;
             engine.Mixer.MusicGain = settings.MusicVolume * settings.MusicVolume;
-            engine.Mixer.MicGain = settings.MicVolume; engine.Mixer.Duck = settings.Duck;
+            engine.Mixer.Duck = settings.Duck;
             musicValue.Text = Math.Round(settings.MusicVolume * 100) + "%";
-            micValue.Text = Math.Round(settings.MicVolume * 100) + "%";
             engine.Wake();
             saveTimer.Stop(); saveTimer.Start();
         }
@@ -255,11 +247,11 @@ namespace SquadTunes
             if (missing) s = T("חסר מיקרופון וירטואלי. התקנה חד פעמית וחינמית.", "Virtual microphone missing. One free install.");
             else if (engine.SpeakerIsCable) s = T("הרמקול הראשי הוא הכבל, לכן אתה לא שומע.", "Your main speaker is the cable, so you hear nothing.");
             else if (engine.Checked && !engine.OutputWorking) s = T("מתחבר מחדש למיקרופון הווירטואלי...", "Reconnecting to the virtual microphone...");
-            else if (engine.Checked && !engine.MicWorking && engine.Mixer.MicOn) s = T("לא נמצא מיקרופון. בדוק חיבור והרשאה.", "No microphone. Check cable and permission.");
+            else if (engine.Checked && !engine.MicWorking) s = T("לא נמצא מיקרופון. בדוק חיבור והרשאה.", "No microphone. Check cable and permission.");
             else if (live && !sending) s = T("מחכה שייפתח: ", "Waiting for: ") + Names(settings.Program);
             else if (live) { s = T("בשידור: ", "Sharing: ") + Names(settings.Program); time = Clock(DateTime.Now - liveSince); }
             else if (settings.Program == "") s = T("בחר מה לשדר, ולחץ על הכפתור", "Choose what to share, then press the button");
-            else s = T("השידור כבוי. המיקרופון עובר כרגיל.", "Sharing is off. Your microphone still works.");
+            else s = T("השידור כבוי. החברים שומעים רק אותך.", "Sharing is off. Friends hear only you.");
             string tip = "SquadTunes – " + s;
             if (tip.Length > 60) tip = "SquadTunes";
             if (tray.Text != tip) tray.Text = tip;
@@ -278,7 +270,6 @@ namespace SquadTunes
             if (!main.Visible || !Visible) return;
             power.ShowLevel(live ? engine.Mixer.MusicLevel : -1);
             musicSlider.ShowLevel(engine.Mixer.MusicLevel);
-            micSlider.ShowLevel(engine.Mixer.MicLevel);
         }
 
         static string Clock(TimeSpan t) { return (Look.Rtl ? "\u200F" : "") + "  ·  " + (Look.Rtl ? "\u200F" : "") + (t.TotalHours >= 1 ? (int)t.TotalHours + ":" + t.Minutes.ToString("00") : t.Minutes.ToString()) + ":" + t.Seconds.ToString("00"); }
@@ -300,7 +291,8 @@ namespace SquadTunes
             string direct = engine.Checked && engine.CableFound ? Direct() : null;
             directTicks = direct == null ? 0 : directTicks + meterTimer.Interval;
             string s = directTicks > 6000
-                ? Programs.NiceName(direct) + T(" עדיין לא מחובר. בחר שם Default בתור מיקרופון, או סגור ופתח אותו.", " is not connected yet. Choose Default as its microphone, or reopen it.")
+                ? direct == "cs2.exe" ? T("ב־CS2, בהגדרות השמע של המשחק, בחר Default בתור מיקרופון.", "In CS2, open the game's audio settings and choose Default as the microphone.")
+                : Programs.NiceName(direct) + T(" עדיין לא מחובר. בחר שם Default בתור מיקרופון, או סגור ופתח אותו.", " is not connected yet. Choose Default as its microphone, or reopen it.")
                 : settings.Keys[0] == 0 ? "" : T("קיצור מהמשחק: ", "In-game shortcut: ") + Settings.KeyText(settings.Keys[0]);
             var ink = directTicks > 6000 ? Look.Live : Look.Dim;
             if (hint.Text != s) hint.Text = s;

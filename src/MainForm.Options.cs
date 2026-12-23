@@ -11,7 +11,7 @@ namespace SquadTunes
         [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window, int id, int modifiers, int key);
         [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window, int id);
 
-        const int Count = 5; // shortcuts
+        const int Count = 4; // shortcuts
         readonly bool[] shared = new bool[Count];  // another program uses the same combination
         readonly bool[] watched = new bool[Count];
         readonly KeyWatcher watcher = new KeyWatcher(Count);
@@ -75,7 +75,7 @@ namespace SquadTunes
                 RegisterKeys(); settings.Save();
             };
             string[] names = { T("הפעלה וכיבוי", "Start / stop"), T("מי שומע", "Who hears"), T("מוזיקה חזקה יותר", "Music louder"),
-                T("מוזיקה חלשה יותר", "Music quieter"), T("השתקת מיקרופון", "Mute microphone") };
+                T("מוזיקה חלשה יותר", "Music quieter") };
             keyButtons = new FlatButton[Count];
             for (int i = 0; i < Count; i++)
             {
@@ -90,7 +90,7 @@ namespace SquadTunes
                     StopCapture(); UnregisterKeys(); settings.Keys[n] = 0; RegisterKeys(); settings.Save();
                 };
             }
-            keyHelp = Put(keys, new Label2 { Wrap = true, ForeColor = Look.Dim }, 16, 268, Col - 32, 104, 13, false);
+            keyHelp = Put(keys, new Label2 { Wrap = true, ForeColor = Look.Dim }, 16, 226, Col - 32, 104, 13, false);
             ShowKeys();
 
             var credit = Put(options, new Card(), Second, 472, Col, 66, 14, false);
@@ -163,7 +163,6 @@ namespace SquadTunes
                 case 1: SwitchWho(true); break;
                 case 2: musicSlider.Value += 0.05f; settings.MusicVolume = musicSlider.Value; Push(); break;
                 case 3: musicSlider.Value -= 0.05f; settings.MusicVolume = musicSlider.Value; Push(); break;
-                case 4: micToggle.Checked = !micToggle.Checked; if (settings.Cue) Cue.Play(micToggle.Checked); break;
             }
         }
 

@@ -15,7 +15,7 @@ set FAILED=0
 del build\levels.code build\pair.code build\route.code 2>nul
 start "" /b cmd /v:on /c "build\chain.exe levels > build\levels.log & echo !errorlevel!> build\levels.code"
 start "" /b cmd /v:on /c "build\chain.exe pair > build\pair.log & echo !errorlevel!> build\pair.code"
-if "%1"=="cable" (start "" /b cmd /v:on /c "build\route.exe > build\route.log & echo !errorlevel!> build\route.code") else (echo 0> build\route.code& echo SKIP per-program microphone, needs VB-CABLE> build\route.log)
+if "%1"=="cable" (start "" /b cmd /v:on /c "build\route.exe > build\route.log & echo !errorlevel!> build\route.code") else (>build\route.code echo 0& echo SKIP per-program microphone, needs VB-CABLE> build\route.log)
 build\chain.exe recovery || set FAILED=1
 :wait
 for %%n in (levels pair route) do if not exist build\%%n.code (ping -n 2 127.0.0.1 >nul & goto wait)
