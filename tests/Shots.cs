@@ -13,21 +13,38 @@ static class Shots
 {
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr w, int cmd);
     static void Pump(int ms) { var s = Stopwatch.StartNew(); while (s.ElapsedMilliseconds < ms) { Application.DoEvents(); Thread.Sleep(10); } }
-    static void Save(Form f, string name) { f.Refresh(); using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(0, 0, f.Width, f.Height)); b.Save(Path.Combine(Dir, name + ".png")); } }
+    static void Save(Form f, string name) { using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(0, 0, f.Width, f.Height)); b.Save(Path.Combine(Dir, name + ".png")); } }
     static string Dir;
-    static object Call(object o, string m, params object[] a) { return o.GetType().GetMethod(m, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(o, a); }
+    static object Call(object o, string m, params object[] a) { return o.GetType().GetMethod(m, BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly).Invoke(o, a); }
+
+    // The picture for the README: example programs, not the ones on this computer.
+    static object Field(object o, string n) { return o.GetType().GetField(n, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(o); }
+    static void Demo(MainForm f, Settings set, Engine e)
+    {
+        string was = set.Program; set.Program = "spotify.exe;chrome.exe";
+        var a = new System.Collections.Generic.List<ProgramInfo>(); var b = new System.Collections.Generic.List<ProgramInfo>();
+        foreach (string x in new[] { "spotify.exe", "chrome.exe", "opera.exe", "firefox.exe", "steam.exe", "vlc.exe" }) a.Add(new ProgramInfo { Exe = x, Name = Programs.NiceName(x), Pid = 1, Playing = a.Count < 2 });
+        foreach (string x in new[] { "cs2.exe", "discord.exe" }) b.Add(new ProgramInfo { Exe = x, Name = Programs.NiceName(x), Pid = 1 });
+        Call(f, "Show", Field(f, "programs"), a, set.Program); Call(f, "Show", Field(f, "voices"), b, set.Targets);
+        e.Listening = new System.Collections.Generic.Dictionary<string, bool> { { "cs2.exe", true }, { "discord.exe", true } };
+        f.GetType().GetField("directTicks", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(f, 0);
+        Call(f, "RefreshStatus"); ((FlatButton)Field(f, "power")).ShowLevel(0.3f); ((Slider)Field(f, "musicSlider")).ShowLevel(0.3f);
+        var main = (Panel)Field(f, "main"); using (var p = new Bitmap(main.Width, main.Height)) { main.DrawToBitmap(p, new Rectangle(0, 0, p.Width, p.Height)); p.Save(Path.Combine(Dir, "window.png")); }
+        set.Program = was;
+    }
 
     [STAThread]
     static void Main(string[] args)
     {
         Dir = args[0]; Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
         string ini = Path.Combine(Dir, "shots.ini"), restore = Path.Combine(Dir, "shots-restore.txt"); File.Delete(ini);
-        var set = new Settings(ini) { Program = "chrome.exe" };
-        var e = new Engine(restore); e.Start();
+        var set = new Settings(ini) { Program = "chrome.exe;opera.exe" };
+        var e = new Engine(restore) { TestWithoutRoutes = true }; e.Start(); // never touches the programs that are open now
         var f = new MainForm(set, e, false) { StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000), ShowInTaskbar = false };
         ShowWindow(f.Handle, 8); Pump(3000); Save(f, "1-missing");
         e.TestSink = delegate { }; e.TestWithoutMic = true; e.MicWorking = true; e.Wake(); Pump(2500); Save(f, "2-ready");
-        Call(f, "SetLive", true, false); Pump(2500); Console.WriteLine("music level " + e.Mixer.MusicLevel); ((Slider)f.GetType().GetField("musicSlider", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(f)).ShowLevel(0.3f); Save(f, "3-live");
+        Call(f, "SetLive", true, false); Pump(2500); Console.WriteLine("music level " + e.Mixer.MusicLevel + ", program found " + e.ProgramFound + ", microphones " + e.Listening.Count + ", error " + e.LastError); ((Slider)f.GetType().GetField("musicSlider", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(f)).ShowLevel(0.3f); ((FlatButton)f.GetType().GetField("power", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(f)).ShowLevel(0.3f); Save(f, "3-live");
+        Demo(f, set, e);
         Call(f, "Page", true); Pump(300); Save(f, "4-options");
         set.English = true; Call(f, "Build"); Pump(300); Save(f, "5-options-en"); Call(f, "Page", false); Pump(2500); Save(f, "6-live-en");
         var p = Process.GetCurrentProcess();

@@ -10,7 +10,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SquadTunes")]
 [assembly: AssemblyDescription("Share one program's sound with friends in voice chat")]
 [assembly: AssemblyProduct("SquadTunes")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 namespace SquadTunes
 {
@@ -71,17 +71,31 @@ namespace SquadTunes
         static SoundPlayer Make(double a, double b)
         {
             const int rate = 22050, n = rate / 6;
-            var s = new MemoryStream();
-            var w = new BinaryWriter(s);
-            w.Write(0x46464952); w.Write(36 + n * 2); w.Write(0x45564157); w.Write(0x20746D66); w.Write(16);
-            w.Write((short)1); w.Write((short)1); w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
-            w.Write(0x61746164); w.Write(n * 2);
+            var data = new short[n];
             double phase = 0;
             for (int i = 0; i < n; i++)
             {
                 phase += 2 * Math.PI * (i < n / 2 ? a : b) / rate;
-                w.Write((short)(Math.Sin(phase) * 2600 * Math.Sin(Math.PI * i / n)));
+                data[i] = (short)(Math.Sin(phase) * 2600 * Math.Sin(Math.PI * i / n));
             }
+            return Wave(data, rate, 1);
+        }
+
+        public static void Tape(float[] sound)
+        {
+            var data = new short[sound.Length];
+            for (int i = 0; i < data.Length; i++) data[i] = (short)(Math.Max(-1f, Math.Min(1f, sound[i])) * 32767);
+            try { Wave(data, 48000, 2).Play(); } catch (InvalidOperationException) { }
+        }
+
+        static SoundPlayer Wave(short[] data, int rate, int channels)
+        {
+            var s = new MemoryStream(44 + data.Length * 2);
+            var w = new BinaryWriter(s);
+            w.Write(0x46464952); w.Write(36 + data.Length * 2); w.Write(0x45564157); w.Write(0x20746D66); w.Write(16);
+            w.Write((short)1); w.Write((short)channels); w.Write(rate); w.Write(rate * channels * 2); w.Write((short)(channels * 2)); w.Write((short)16);
+            w.Write(0x61746164); w.Write(data.Length * 2);
+            foreach (short v in data) w.Write(v);
             s.Position = 0;
             return new SoundPlayer(s);
         }

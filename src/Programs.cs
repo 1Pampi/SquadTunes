@@ -99,7 +99,10 @@ namespace SquadTunes
             { "chrome.exe", "Google Chrome" }, { "msedge.exe", "Microsoft Edge" }, { "firefox.exe", "Firefox" }, { "opera.exe", "Opera" },
             { "brave.exe", "Brave" }, { "vivaldi.exe", "Vivaldi" }, { "cs2.exe", "Counter-Strike 2" }, { "spotify.exe", "Spotify" },
             { "vlc.exe", "VLC" }, { "steam.exe", "Steam" }, { "steamwebhelper.exe", "Steam" }, { "obs64.exe", "OBS Studio" },
-            { "microsoft.media.player.exe", "Media Player" }, { "wmplayer.exe", "Windows Media Player" } };
+            { "discord.exe", "Discord" }, { "discordptb.exe", "Discord PTB" }, { "discordcanary.exe", "Discord Canary" }, { "ts3client_win64.exe", "TeamSpeak 3" },
+            { "valorant-win64-shipping.exe", "Valorant" }, { "fortniteclient-win64-shipping.exe", "Fortnite" }, { "r5apex_dx12.exe", "Apex Legends" },
+            { "robloxplayerbeta.exe", "Roblox" }, { "gta5.exe", "GTA V" }, { "gta5_enhanced.exe", "GTA V" }, { "rocketleague.exe", "Rocket League" },
+            { "ms-teams.exe", "Teams" }, { "microsoft.media.player.exe", "Media Player" }, { "wmplayer.exe", "Windows Media Player" } };
 
         public static string NiceName(string exe)
         {
@@ -110,7 +113,13 @@ namespace SquadTunes
             return s.Length == 0 ? exe : char.ToUpper(s[0]) + s.Substring(1);
         }
 
-        public static List<ProgramInfo> List()
+        // Programs where friends can hear the user, shown even before they open a microphone.
+        static readonly HashSet<string> Voice = new HashSet<string> {
+            "discord.exe", "discordptb.exe", "discordcanary.exe", "cs2.exe", "ts3client_win64.exe", "teamspeak.exe", "mumble.exe", "valorant-win64-shipping.exe",
+            "fortniteclient-win64-shipping.exe", "r5apex_dx12.exe", "robloxplayerbeta.exe", "gta5.exe", "gta5_enhanced.exe", "rocketleague.exe", "ms-teams.exe" };
+
+        // Fills "voice" with the programs friends can be reached in, and returns the programs that can be shared.
+        public static List<ProgramInfo> List(ICollection<string> usingMicrophone, List<ProgramInfo> voice)
         {
             var tree = new ProcessTree();
             var found = new Dictionary<string, ProgramInfo>();
@@ -130,7 +139,13 @@ namespace SquadTunes
                 var p = Add(found, tree, s.Pid);
                 if (p != null && s.Active) { p.Playing = true; p.Pid = tree.Root(s.Pid); }
             }
-            var list = new List<ProgramInfo>(found.Values);
+            var list = new List<ProgramInfo>();
+            foreach (var p in found.Values)
+            {
+                if (!Hidden.Contains(p.Exe)) list.Add(p);
+                if (Voice.Contains(p.Exe) || usingMicrophone.Contains(p.Exe)) voice.Add(p);
+            }
+            voice.Sort(delegate(ProgramInfo a, ProgramInfo b) { return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase); });
             list.Sort(delegate(ProgramInfo a, ProgramInfo b)
             {
                 return a.Playing != b.Playing ? (a.Playing ? -1 : 1) : string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
@@ -142,7 +157,7 @@ namespace SquadTunes
         {
             int root = tree.Root(pid);
             string exe = tree.Name(root);
-            if (exe == null || root == 0 || Hidden.Contains(exe)) return null;
+            if (exe == null || root == 0 || exe == "squadtunes.exe") return null;
             ProgramInfo p;
             if (!found.TryGetValue(exe, out p)) found[exe] = p = new ProgramInfo { Exe = exe, Name = NiceName(exe), Pid = root };
             return p;
@@ -166,18 +181,20 @@ namespace SquadTunes
     sealed class SessionInfo
     {
         public int Pid;
-        public bool Active;
+        public bool Active, OnCable;
         public string Id;
         public ISimpleAudioVolume Volume;
     }
 
     static class AudioSessions
     {
-        public static List<SessionInfo> All()
+        public static List<SessionInfo> All() { return All(Wasapi.Render); }
+
+        public static List<SessionInfo> All(int flow)
         {
             var result = new List<SessionInfo>();
             IMMDeviceCollection devices;
-            Wasapi.CreateEnumerator().EnumAudioEndpoints(Wasapi.Render, Wasapi.Active, out devices);
+            Wasapi.CreateEnumerator().EnumAudioEndpoints(flow, Wasapi.Active, out devices);
             uint count;
             devices.GetCount(out count);
             Guid iid = typeof(IAudioSessionManager2).GUID;
@@ -189,6 +206,7 @@ namespace SquadTunes
                     devices.Item(d, out device);
                     object manager;
                     device.Activate(ref iid, 23, IntPtr.Zero, out manager);
+                    bool cable = flow == Wasapi.Capture && Engine.IsCable(Wasapi.FriendlyName(device));
                     IAudioSessionEnumerator sessions;
                     ((IAudioSessionManager2)manager).GetSessionEnumerator(out sessions);
                     int n;
@@ -200,7 +218,7 @@ namespace SquadTunes
                         var c = (IAudioSessionControl2)o;
                         uint pid;
                         if (c.IsSystemSoundsSession() == 0 || c.GetProcessId(out pid) < 0 || pid == 0) continue;
-                        var info = new SessionInfo { Pid = (int)pid, Volume = (ISimpleAudioVolume)o };
+                        var info = new SessionInfo { Pid = (int)pid, OnCable = cable, Volume = (ISimpleAudioVolume)o };
                         int state;
                         c.GetState(out state);
                         info.Active = state == 1;
@@ -261,12 +279,14 @@ namespace SquadTunes
             return original / Whisper.Quiet;
         }
 
-        public void Restore()
+        // Programs below one of the kept processes stay lowered.
+        public void Restore(ProcessTree tree, List<int> keep)
         {
             if (!Pending) return;
             var done = new List<string>();
             foreach (var s in AudioSessions.All())
             {
+                if (keep != null && keep.Exists(delegate(int root) { return tree.IsInside(s.Pid, root); })) continue;
                 float saved, now;
                 if (s.Id == null || !originals.TryGetValue(s.Id, out saved)) continue;
                 s.Volume.GetMasterVolume(out now);

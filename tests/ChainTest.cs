@@ -18,11 +18,33 @@ static class ChainTest
     static float Volume(int pid) { foreach (var s in AudioSessions.All()) if (s.Pid == pid) { float v; s.Volume.GetMasterVolume(out v); return v; } return -1; }
     static string Exe; static Process Tone() { return Process.Start(new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Exe), "60") { UseShellExecute = false }); }
 
+    // Two programs at once; removing one must not disturb the other.
+    static int Pair(string file)
+    {
+        var a = Tone(); Exe = "tone-pair2.exe"; var b = Tone(); Thread.Sleep(800);
+        var e = new Engine(file) { Program = "tone-pair.exe;tone-pair2.exe", TestWithoutMic = true, OnlyFriends = true, Broadcasting = true };
+        e.Mixer.MusicGain = 1f;
+        e.TestSink = delegate(float[] x, int n) { lock (gate) for (int i = 0; i < n * 2; i++) { sum += x[i] * (double)x[i]; count++; } };
+        double one = 0.002 / Math.Sqrt(2);
+        e.StartTape(1); e.Start(); Thread.Sleep(2500);
+        Check("two programs: both are lowered only for me", Volume(a.Id) < 0.00015f && Volume(b.Id) < 0.00015f, Volume(a.Id) + " " + Volume(b.Id));
+        var tape = e.TakeTape(); Check("friends preview is recorded once", tape != null && tape.Length == 96000 && e.TakeTape() == null, "");
+        e.Program = "tone-pair.exe"; e.Wake(); double left = Measure(1500, 1000);
+        Check("two programs: removing one keeps the other", Math.Abs(left / one - 1) < 0.05 && Volume(a.Id) < 0.00015f, left / one);
+        Check("two programs: the removed one is back for me", Volume(b.Id) > 0.99f, Volume(b.Id));
+        e.Program = "tone-pair.exe;tone-pair2.exe"; e.Wake(); Thread.Sleep(1500); a.Kill(); a.WaitForExit(); double other = Measure(1800, 1000);
+        Check("two programs: closing one keeps the other", Math.Abs(other / one - 1) < 0.05, other / one);
+        e.Dispose(); Check("two programs: volume returned on exit", Volume(b.Id) > 0.99f, Volume(b.Id));
+        b.Kill(); File.Delete(file);
+        Console.WriteLine(failed == 0 ? "ALL PASSED" : failed + " FAILED"); return failed;
+    }
+
     [MTAThread]
     static int Main(string[] args)
     {
         bool levels = args[0] == "levels"; Exe = "tone-" + args[0] + ".exe";
         string file = Path.Combine(Path.GetTempPath(), "squadtunes-test-" + args[0] + ".txt"); File.Delete(file);
+        if (args[0] == "pair") return Pair(file);
         var p = Tone(); Thread.Sleep(800);
         foreach (var s in AudioSessions.All()) if (s.Pid == p.Id) s.Volume.SetMasterVolume(0.8f, IntPtr.Zero);
         var e = new Engine(file) { Program = Exe, TestWithoutMic = true };

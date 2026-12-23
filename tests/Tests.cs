@@ -10,7 +10,7 @@ static class Tests
     static int Main()
     {
         Drift(1.0002); Drift(0.9998); Gap(); Overflow();
-        Limiter(); Ducking(); MicAlways(); BadSamples(); Comp(); IniRoundTrip(); Hot(); Guarding();
+        Limiter(); Ducking(); MicAlways(); BadSamples(); Comp(); IniRoundTrip(); Hot(); Guarding(); Watching(); Lists();
         Console.WriteLine(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         return failed;
     }
@@ -88,6 +88,23 @@ static class Tests
         System.IO.File.WriteAllText(f, "music=banana\nmic=99\nkey0=\n=\n???"); t = new Settings(f); t.Load();
         Check("damaged settings file is safe", t.MusicVolume <= 1 && t.MicVolume <= 2, t.MusicVolume + " " + t.MicVolume);
         System.IO.File.Delete(f);
+    }
+    static void Watching()
+    {
+        var w = new KeyWatcher(2);
+        Check("shortcut: key held while choosing does not fire", !w.Step(0, true, true, 0) && !w.Step(0, true, true, 5000), "");
+        w.Step(0, false, false, 5030); w.Step(1, false, false, 5030);
+        Check("shortcut: fires once per press", w.Step(0, true, false, 5060) && !w.Step(0, true, false, 5090) && !w.Step(0, true, false, 9000), "");
+        Check("shortcut: volume repeats while held", w.Step(1, true, true, 5060) && !w.Step(1, true, true, 5300) && w.Step(1, true, true, 5470) && !w.Step(1, true, true, 5500) && w.Step(1, true, true, 5570), "");
+        Check("shortcut: single keys and mouse are only watched", KeyWatcher.MustWatch(0x4D) && KeyWatcher.MustWatch(5) && KeyWatcher.MustWatch(0x20005) && !KeyWatcher.MustWatch(0x60024) && !KeyWatcher.MustWatch(0), "");
+        Check("shortcut: names", Settings.KeyText(5) == "Mouse 4" && Settings.KeyText(0x61) == "Num 1" && Settings.KeyText(0x4D) == "M" && Settings.KeyText(0x31) == "1" && Settings.KeyText(0x700BB) == "Ctrl + Alt + Shift + =", Settings.KeyText(0x700BB));
+    }
+    static void Lists()
+    {
+        string s = Settings.Switch(Settings.Switch("", "a.exe"), "b.exe");
+        Check("lists: add and remove programs", s == "a.exe;b.exe" && Settings.Switch(s, "a.exe") == "b.exe" && Settings.Switch("b.exe", "b.exe") == "" && Settings.Has(s, "b.exe") && !Settings.Has(s, "b"), s);
+        string f = System.IO.Path.GetTempFileName(); new Settings(f) { Program = s, Targets = "", X = -5, Y = 7 }.Save(); var t = new Settings(f); t.Load(); System.IO.File.Delete(f);
+        Check("lists: saved, also when empty", t.Program == s && t.Targets == "" && t.X == -5 && t.Y == 7, "");
     }
     static void Guarding()
     {

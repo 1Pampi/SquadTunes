@@ -7,8 +7,8 @@ namespace SquadTunes
 {
     static class Look
     {
-        public static readonly Color Back = Color.FromArgb(22, 24, 26), Panel = Color.FromArgb(32, 35, 38), Raised = Color.FromArgb(46, 50, 54),
-            Text = Color.FromArgb(241, 239, 234), Dim = Color.FromArgb(160, 165, 168), Live = Color.FromArgb(255, 107, 74), Ink = Color.FromArgb(28, 14, 10);
+        public static readonly Color Back = Color.FromArgb(18, 20, 23), Panel = Color.FromArgb(28, 31, 35), Line = Color.FromArgb(40, 44, 49), Raised = Color.FromArgb(50, 55, 61),
+            Text = Color.FromArgb(241, 239, 234), Dim = Color.FromArgb(160, 165, 168), Live = Color.FromArgb(255, 107, 74), Ink = Color.FromArgb(28, 14, 10), Good = Color.FromArgb(78, 222, 140);
         public static float Scale = 1f;
         public static bool Rtl = true;
         public static int S(float v) { return (int)Math.Round(v * Scale); }
@@ -31,6 +31,12 @@ namespace SquadTunes
             if (r.Width <= 0 || r.Height <= 0) return;
             using (var p = Round(r, radius)) using (var b = new SolidBrush(c)) g.FillPath(b, p);
         }
+        public static void Switch(Graphics g, int x, int y, int w, int h, bool on, Color off)
+        {
+            Fill(g, new RectangleF(x, y, w, h), h / 2f, on ? Live : off);
+            float d = h - S(6);
+            Fill(g, new RectangleF(on != Rtl ? x + w - d - S(3) : x + S(3), y + S(3), d, d), d / 2, on ? Ink : Dim);
+        }
         public static void Focus(Graphics g, Control c, float radius)
         {
             if (!c.Focused) return;
@@ -50,16 +56,39 @@ namespace SquadTunes
     {
         public Color Fill = Look.Raised, Ink = Look.Text;
         public float Corner = 8;
-        bool hover;
+        // From 0 to 1, drawn as sound moving inside the button. Below 0: a plain button.
+        float level = -1;
+        bool hover, down;
+        public void ShowLevel(float peak)
+        {
+            float db = peak < 0 ? -1 : peak < 0.001f ? 0 : 1 + (float)Math.Log10(peak) / 3, v = db < 0 ? -1 : (float)Math.Round(Math.Min(1, db) * 20) / 20;
+            if (v == level) return; // repaint only on visible change
+            level = v; Invalidate();
+        }
+        protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
         public FlatButton() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); Cursor = Cursors.Hand; }
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnPaint(PaintEventArgs e)
         {
             Look.Prepare(e, Parent.BackColor);
-            Look.Fill(e.Graphics, new RectangleF(0, 0, Width - 1, Height - 1), Look.S(Corner), hover && Enabled ? ControlPaint.Light(Fill, 0.15f) : Fill);
+            Look.Fill(e.Graphics, new RectangleF(0, 0, Width - 1, Height - 1), Look.S(Corner), down ? ControlPaint.Dark(Fill, 0.02f) : hover && Enabled ? ControlPaint.Light(Fill, 0.15f) : Fill);
+            if (level >= 0) DrawBars(e.Graphics);
             TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Enabled ? Ink : Look.Dim, Look.Flags(true));
             Look.Focus(e.Graphics, this, Look.S(Corner));
+        }
+        // The bars of the logo, on both sides of the text.
+        void DrawBars(Graphics g)
+        {
+            float[] shape = { 0.45f, 0.8f, 1f, 0.7f, 0.9f, 0.5f };
+            float bar = Look.S(4), gap = Look.S(5), max = Height * 0.55f;
+            for (int i = 0; i < shape.Length; i++)
+            {
+                float h = Math.Max(bar, max * shape[i] * level), x = Look.S(22) + i * (bar + gap);
+                Look.Fill(g, new RectangleF(x, (Height - h) / 2, bar, h), bar / 2, Look.Live);
+                Look.Fill(g, new RectangleF(Width - x - bar, (Height - h) / 2, bar, h), bar / 2, Look.Live);
+            }
         }
     }
 
@@ -71,10 +100,7 @@ namespace SquadTunes
         {
             Look.Prepare(e, Parent.BackColor);
             int w = Look.S(38), h = Look.S(20), x = Look.Rtl ? Look.S(4) : Width - w - Look.S(5), y = (Height - h) / 2;
-            Look.Fill(e.Graphics, new RectangleF(x, y, w, h), h / 2f, Checked ? Look.Live : Look.Raised);
-            float d = h - Look.S(6);
-            bool right = Checked != Look.Rtl;
-            Look.Fill(e.Graphics, new RectangleF(right ? x + w - d - Look.S(3) : x + Look.S(3), y + Look.S(3), d, d), d / 2, Checked ? Look.Ink : Look.Dim);
+            Look.Switch(e.Graphics, x, y, w, h, Checked, Look.Raised);
             var r = Look.Rtl ? new Rectangle(w + Look.S(16), 0, Width - w - Look.S(20), Height) : new Rectangle(Look.S(4), 0, Width - w - Look.S(20), Height);
             TextRenderer.DrawText(e.Graphics, Text, Font, r, Look.Text, Look.Flags(false));
             Look.Focus(e.Graphics, this, Look.S(6));
@@ -170,43 +196,81 @@ namespace SquadTunes
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             Look.Prepare(e, Parent.BackColor);
-            Look.Fill(e.Graphics, new RectangleF(0, 0, Width - 1, Height - 1), Look.S(10), BackColor);
+            Look.Fill(e.Graphics, new RectangleF(0, 0, Width - 1, Height - 1), Look.S(12), Look.Line);
+            Look.Fill(e.Graphics, new RectangleF(1, 1, Width - 3, Height - 3), Look.S(11), BackColor);
         }
     }
 
+    // Programs with a switch on each row. Any number can be on.
     sealed class ProgramList : ListBox
     {
-        public string PlayingText = "";
         public Func<ProgramInfo, Image> IconOf;
+        public Func<ProgramInfo, bool> IsOn;
+        public Func<ProgramInfo, string> Note;
+        public Func<ProgramInfo, Color> NoteInk;
+        public Action<ProgramInfo> Switched;
+        public string EmptyText = "";
+        int hover = -1;
+
         public ProgramList()
         {
-            DrawMode = DrawMode.OwnerDrawFixed; BorderStyle = BorderStyle.None; BackColor = Look.Panel; ForeColor = Look.Text; IntegralHeight = false;
+            DrawMode = DrawMode.OwnerDrawFixed; BorderStyle = BorderStyle.None; BackColor = Look.Panel; ForeColor = Look.Text; IntegralHeight = false; Cursor = Cursors.Hand;
             SetStyle(ControlStyles.OptimizedDoubleBuffer, true);
         }
+
+        void Switch(int i) { if (i < 0 || i >= Items.Count || Switched == null) return; Switched((ProgramInfo)Items[i]); Invalidate(); }
+        int At(Point p) { int i = IndexFromPoint(p); return i >= 0 && i < Items.Count && GetItemRectangle(i).Contains(p) ? i : -1; }
+        void Hover(int i)
+        {
+            if (i == hover) return;
+            int old = hover; hover = i;
+            if (old >= 0 && old < Items.Count) Invalidate(GetItemRectangle(old));
+            if (i >= 0) Invalidate(GetItemRectangle(i));
+        }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) Switch(At(e.Location)); }
+        protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); Hover(At(e.Location)); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hover(-1); }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) { Switch(SelectedIndex); e.Handled = true; }
+            base.OnKeyDown(e);
+        }
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg != 0x000F || Items.Count > 0 || EmptyText == "") return;
+            using (var g = CreateGraphics()) TextRenderer.DrawText(g, EmptyText, Font, ClientRectangle, Look.Dim, Look.Flags(true));
+        }
+
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
             using (var b = new SolidBrush(BackColor)) e.Graphics.FillRectangle(b, e.Bounds);
             if (e.Index < 0 || e.Index >= Items.Count) return;
+            var g = e.Graphics;
             var p = (ProgramInfo)Items[e.Index];
-            bool on = (e.State & DrawItemState.Selected) != 0;
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            bool on = IsOn != null && IsOn(p);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
             var r = e.Bounds;
-            if (on) Look.Fill(e.Graphics, new RectangleF(r.X + Look.S(2), r.Y + 1, r.Width - Look.S(4), r.Height - 3), Look.S(7), Look.Raised);
-            int icon = Look.S(20), pad = Look.S(12), tag = Look.S(92);
-            int ix = Look.Rtl ? r.Right - pad - icon : r.X + pad, iy = r.Y + (r.Height - icon) / 2;
+            if (on || e.Index == hover) Look.Fill(g, new RectangleF(r.X + Look.S(2), r.Y + 1, r.Width - Look.S(4), r.Height - 3), Look.S(8), on ? Look.Raised : Look.Line);
+            int icon = Look.S(22), pad = Look.S(12), sw = Look.S(34), sh = Look.S(18), note = Look.S(84);
+            int ix = Look.Rtl ? r.Right - pad - icon : r.X + pad, iy = r.Y + (r.Height - icon) / 2 - 1;
             Image img = IconOf == null ? null : IconOf(p);
-            if (img != null) { e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic; e.Graphics.DrawImage(img, ix, iy, icon, icon); }
-            else Look.Fill(e.Graphics, new RectangleF(ix, iy, icon, icon), Look.S(5), Look.Dim);
-            int textWidth = r.Width - icon - pad * 3 - tag;
-            var tr = new Rectangle(Look.Rtl ? r.X + pad + tag : ix + icon + pad, r.Y, textWidth, r.Height);
-            TextRenderer.DrawText(e.Graphics, p.Name, Font, tr, Look.Text, Look.Flags(false));
-            if (p.Playing)
+            if (img != null) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(img, ix, iy, icon, icon); }
+            else
             {
-                var f = Look.Flags(false) & ~TextFormatFlags.Right;
-                if (!Look.Rtl) f |= TextFormatFlags.Right;
-                TextRenderer.DrawText(e.Graphics, PlayingText, Font, new Rectangle(Look.Rtl ? r.X + pad : r.Right - pad - tag, r.Y, tag, r.Height), Look.Live, f);
+                Look.Fill(g, new RectangleF(ix, iy, icon, icon), Look.S(6), on ? Look.Line : Look.Raised);
+                TextRenderer.DrawText(g, p.Name.Substring(0, 1), Font, new Rectangle(ix, iy, icon, icon), Look.Dim, Look.Flags(true));
             }
-            if (on && Focused && ShowFocusCues) Look.Focus(e.Graphics, this, 0);
+            int sx = Look.Rtl ? r.X + pad : r.Right - pad - sw;
+            Look.Switch(g, sx, r.Y + (r.Height - sh) / 2 - 1, sw, sh, on, on ? Look.Panel : Look.Raised);
+            int nx = Look.Rtl ? sx + sw + Look.S(10) : sx - Look.S(10) - note;
+            var f = Look.Flags(false) & ~TextFormatFlags.Right;
+            if (!Look.Rtl) f |= TextFormatFlags.Right;
+            if (Note != null) TextRenderer.DrawText(g, Note(p), Font, new Rectangle(nx, r.Y, note, r.Height - 2), NoteInk == null ? Look.Dim : NoteInk(p), f);
+            int left = Look.Rtl ? nx + note + Look.S(4) : ix + icon + pad, right = Look.Rtl ? ix - pad : nx - Look.S(4);
+            TextRenderer.DrawText(g, p.Name, Font, new Rectangle(left, r.Y, right - left, r.Height - 2), Look.Text, Look.Flags(false));
+            if ((e.State & DrawItemState.Selected) != 0 && Focused && ShowFocusCues)
+                using (var path = Look.Round(new RectangleF(r.X + Look.S(2), r.Y + 1, r.Width - Look.S(5), r.Height - 4), Look.S(8))) using (var pen = new Pen(Look.Text, Look.S(1.5f))) g.DrawPath(pen, path);
         }
     }
 }

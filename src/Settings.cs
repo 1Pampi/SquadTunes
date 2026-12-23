@@ -13,7 +13,8 @@ namespace SquadTunes
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SquadTunes"); }
         }
 
-        public string Program = "", MicId = "";
+        public string Program = "", MicId = "", Targets = "discord.exe;cs2.exe";
+        public int X = int.MinValue, Y;
         public float MusicVolume = 0.5f, MicVolume = 1f;
         public bool OnlyFriends, Duck = true, Cue = true, English, AutoBroadcast, HideOnClose = true, TipShown, InStartMenu = true, KeepDevices = true;
         public string[] Devices = new string[6];
@@ -23,7 +24,17 @@ namespace SquadTunes
         readonly string file;
         public Settings(string file) { this.file = file; }
 
-        static int[] DefaultKeys()
+        // Lists of programs are kept as "a.exe;b.exe".
+        public static string[] Split(string list) { return list.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries); }
+        public static bool Has(string list, string exe) { return Array.IndexOf(Split(list), exe) >= 0; }
+        public static string Switch(string list, string exe)
+        {
+            var all = new List<string>(Split(list));
+            if (!all.Remove(exe)) all.Add(exe);
+            return string.Join(";", all.ToArray());
+        }
+
+        public static int[] DefaultKeys()
         {
             const System.Windows.Forms.Keys m = System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Alt;
             return new[] { (int)(m | System.Windows.Forms.Keys.Home), (int)(m | System.Windows.Forms.Keys.End),
@@ -46,6 +57,9 @@ namespace SquadTunes
             string v;
             if (map.TryGetValue("program", out v)) Program = v;
             if (map.TryGetValue("micId", out v)) MicId = v;
+            if (map.TryGetValue("targets", out v)) Targets = v;
+            int x, y;
+            if (map.TryGetValue("x", out v) && int.TryParse(v, out x) && map.TryGetValue("y", out v) && int.TryParse(v, out y)) { X = x; Y = y; }
             MusicVolume = Number(map, "music", MusicVolume, 1f);
             MicVolume = Number(map, "mic", MicVolume, 2f);
             OnlyFriends = Flag(map, "onlyFriends", OnlyFriends);
@@ -69,9 +83,10 @@ namespace SquadTunes
         {
             var c = CultureInfo.InvariantCulture;
             var lines = new List<string> {
-                "program=" + Program, "micId=" + MicId, "music=" + MusicVolume.ToString(c), "mic=" + MicVolume.ToString(c),
+                "program=" + Program, "targets=" + Targets, "micId=" + MicId, "music=" + MusicVolume.ToString(c), "mic=" + MicVolume.ToString(c),
                 "onlyFriends=" + OnlyFriends, "duck=" + Duck, "cue=" + Cue, "english=" + English,
                 "autoBroadcast=" + AutoBroadcast, "hideOnClose=" + HideOnClose, "tipShown=" + TipShown, "startMenu=" + InStartMenu, "keepDevices=" + KeepDevices };
+            if (X != int.MinValue) { lines.Add("x=" + X); lines.Add("y=" + Y); }
             for (int i = 0; i < Devices.Length; i++) lines.Add("device" + i + "=" + Devices[i]);
             for (int i = 0; i < Keys.Length; i++) lines.Add("key" + i + "=" + Keys[i]);
             try
@@ -109,6 +124,32 @@ namespace SquadTunes
             string name = k.ToString();
             if (k == System.Windows.Forms.Keys.PageDown) name = "PageDown"; // .NET calls it "Next"
             if (k >= System.Windows.Forms.Keys.D0 && k <= System.Windows.Forms.Keys.D9) name = name.Substring(1);
+            switch ((int)k)
+            {
+                case 4: name = "Mouse 3"; break;
+                case 5: name = "Mouse 4"; break;
+                case 6: name = "Mouse 5"; break;
+                case 8: name = "Backspace"; break;
+                case 13: name = "Enter"; break;
+                case 20: name = "Caps Lock"; break;
+                case 106: name = "Num *"; break;
+                case 107: name = "Num +"; break;
+                case 109: name = "Num -"; break;
+                case 110: name = "Num ."; break;
+                case 111: name = "Num /"; break;
+                case 186: name = ";"; break;
+                case 187: name = "="; break;
+                case 188: name = ","; break;
+                case 189: name = "-"; break;
+                case 190: name = "."; break;
+                case 191: name = "/"; break;
+                case 192: name = "`"; break;
+                case 219: name = "["; break;
+                case 220: name = "\\"; break;
+                case 221: name = "]"; break;
+                case 222: name = "'"; break;
+            }
+            if (k >= System.Windows.Forms.Keys.NumPad0 && k <= System.Windows.Forms.Keys.NumPad9) name = "Num " + ((int)k - 96);
             return s + name;
         }
     }

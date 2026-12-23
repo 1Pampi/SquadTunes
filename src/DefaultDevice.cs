@@ -11,10 +11,18 @@ namespace SquadTunes
         void Unused1(); void Unused2(); void Unused3(); void Unused4(); void Unused5();
         void Unused6(); void Unused7(); void Unused8(); void Unused9(); void Unused10();
         [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
+        [PreserveSig] int SetEndpointVisibility([MarshalAs(UnmanagedType.LPWStr)] string id, int visible);
     }
 
     static class DefaultDevice
     {
+        // Same as "disable" in the Windows sound settings.
+        public static bool Show(string id, bool visible)
+        {
+            var policy = (IPolicyConfig)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")));
+            return policy.SetEndpointVisibility(id, visible ? 1 : 0) >= 0;
+        }
+
         public static void Set(string id, int role)
         {
             var policy = (IPolicyConfig)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")));

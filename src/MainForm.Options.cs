@@ -1,0 +1,221 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+namespace SquadTunes
+{
+    sealed partial class MainForm : IMessageFilter
+    {
+        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window, int id, int modifiers, int key);
+        [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window, int id);
+
+        const int Count = 5; // shortcuts
+        readonly bool[] shared = new bool[Count];  // another program uses the same combination
+        readonly bool[] watched = new bool[Count];
+        readonly KeyWatcher watcher = new KeyWatcher(Count);
+        readonly System.Windows.Forms.Timer watchTimer = new System.Windows.Forms.Timer { Interval = 30 };
+        FlatButton[] keyButtons;
+        Label2 keyHelp;
+        int capturing = -1;
+
+        void BuildOptions()
+        {
+            Put(options, new Label2 { Text = T("אפשרויות", "Options") }, M, 18, 300, 36, 22, true);
+            Put(options, new FlatButton { Text = T("חזרה", "Back") }, W - M - 104, 20, 104, 36, 14, false).Click += delegate { Page(false); };
+
+            var micCard = Put(options, new Card(), M, 78, Col, 50, 14, false);
+            Put(micCard, new Label2 { Text = T("מיקרופון", "Microphone") }, 16, 9, 84, 30, 14, false);
+            var pick = Put(micCard, new FlatButton { AccessibleName = T("מיקרופון", "Microphone"), Text = MicName() }, 104, 8, 234, 33, 13, false);
+            pick.Click += delegate
+            {
+                var menu = new ContextMenu { RightToLeft = RightToLeft };
+                AddMic(menu, pick, "", T("ברירת המחדל של Windows", "Windows default"));
+                try { foreach (var m in Engine.Microphones()) AddMic(menu, pick, m.Id, m.Name); } catch (COMException) { }
+                menu.Show(pick, new Point(0, pick.Height));
+            };
+
+            var card = Put(options, new Card(), M, 140, Col, 296, 14, false);
+            float y = 10;
+            AddToggle(card, ref y, T("לפתוח יחד עם המחשב", "Open when the computer starts"), Autostart.Enabled, delegate(bool v) { Autostart.Enabled = v; });
+            AddToggle(card, ref y, T("להופיע בתפריט התחל", "Show in the Start menu"), settings.InStartMenu, delegate(bool v) { settings.InStartMenu = v; StartMenu.Apply(v); });
+            AddToggle(card, ref y, T("להתחיל לשדר לבד כשנפתח", "Start sharing when opened"), settings.AutoBroadcast, delegate(bool v) { settings.AutoBroadcast = v; });
+            AddToggle(card, ref y, T("לשמור על האוזניות והמיקרופון", "Protect my headset and microphone"), settings.KeepDevices, delegate(bool v) { settings.KeepDevices = v; });
+            AddToggle(card, ref y, T("להנמיך מוזיקה כשאני מדבר", "Lower music while I speak"), settings.Duck, delegate(bool v) { settings.Duck = v; });
+            AddToggle(card, ref y, T("צליל קטן בלחיצה על קיצור", "Small sound for shortcuts"), settings.Cue, delegate(bool v) { settings.Cue = v; });
+            AddToggle(card, ref y, T("כפתור הסגירה רק מסתיר", "Close button only hides"), settings.HideOnClose, delegate(bool v) { settings.HideOnClose = v; });
+            AddToggle(card, ref y, "English", settings.English, delegate(bool v) { settings.English = v; BeginInvoke((MethodInvoker)Build); });
+
+            var help = Put(options, new Card(), M, 448, Col, 90, 14, false);
+            Put(help, new Label2 { Text = T("לא שומעים את המוזיקה?", "Friends can't hear the music?") }, 16, 8, Col - 32, 24, 14, true);
+            Put(help, new Label2 { Wrap = true, ForeColor = Look.Dim, Text = T(
+                "בדיסקורד, בהגדרות הקול, בחר Default בתור התקן הקלט וכבה את Krisp. הוא חותך מוזיקה.",
+                "In Discord's voice settings choose Default as the input device and turn off Krisp. It cuts music.") }, 16, 34, Col - 32, 48, 13, false);
+
+            BuildKeys();
+
+            var about = new LinkLabel { LinkColor = Look.Text, ActiveLinkColor = Look.Live, ForeColor = Look.Dim, TextAlign = ContentAlignment.MiddleCenter, LinkBehavior = LinkBehavior.HoverUnderline };
+            string version = typeof(MainForm).Assembly.GetName().Version.ToString(3), update = T("בדיקת עדכונים", "Check for updates");
+            about.Text = T("גרסה ", "Version ") + version + "  ·  " + update;
+            about.Links.Clear();
+            about.Links.Add(about.Text.Length - update.Length, update.Length, HomeUrl);
+            about.LinkClicked += delegate(object s, LinkLabelLinkClickedEventArgs e) { OpenUrl((string)e.Link.LinkData); };
+            Put(options, about, M, 546, Col, 24, 13, false);
+        }
+
+        void BuildKeys()
+        {
+            var keys = Put(options, new Card(), Second, 78, Col, 382, 14, false);
+            Put(keys, new Label2 { Text = T("קיצורים", "Shortcuts") }, 16, 10, 150, 28, 16, true);
+            Put(keys, new FlatButton { Text = T("איפוס", "Reset") }, Col - 12 - 76, 10, 76, 28, 13, false).Click += delegate
+            {
+                StopCapture(); UnregisterKeys();
+                Settings.DefaultKeys().CopyTo(settings.Keys, 0);
+                RegisterKeys(); settings.Save();
+            };
+            string[] names = { T("הפעלה וכיבוי", "Start / stop"), T("מי שומע", "Who hears"), T("מוזיקה חזקה יותר", "Music louder"),
+                T("מוזיקה חלשה יותר", "Music quieter"), T("השתקת מיקרופון", "Mute microphone") };
+            keyButtons = new FlatButton[Count];
+            for (int i = 0; i < Count; i++)
+            {
+                int n = i;
+                float y = 50 + i * 42;
+                Put(keys, new Label2 { Text = names[i] }, 16, y, 126, 34, 14, false);
+                keyButtons[i] = Put(keys, new FlatButton { AccessibleName = names[i] }, 146, y, 154, 34, 13, false);
+                keyButtons[i].Click += delegate { StopCapture(); UnregisterKeys(); capturing = n; Application.AddMessageFilter(this); ShowKeys(); };
+                keyButtons[i].LostFocus += delegate { if (capturing == n) StopCapture(); };
+                Put(keys, new FlatButton { Text = "×", AccessibleName = T("מחיקת הקיצור: ", "Remove shortcut: ") + names[i] }, 304, y, 34, 34, 16, false).Click += delegate
+                {
+                    StopCapture(); UnregisterKeys(); settings.Keys[n] = 0; RegisterKeys(); settings.Save();
+                };
+            }
+            keyHelp = Put(keys, new Label2 { Wrap = true, ForeColor = Look.Dim }, 16, 268, Col - 32, 104, 13, false);
+            ShowKeys();
+
+            var credit = Put(options, new Card(), Second, 472, Col, 66, 14, false);
+            Put(credit, new Label2 { Wrap = true, ForeColor = Look.Dim, Text = T(
+                "המיקרופון הווירטואלי הוא VB-CABLE של VB-Audio. הוא מבוסס על תרומות, וכל תמיכה בהם מתקבלת בברכה.",
+                "The virtual microphone is VB-CABLE by VB-Audio. It is donationware, all participations are welcome.") }, 16, 13, Col - 32, 44, 13, false);
+            var link = Put(options, new LinkLabel { Text = "www.vb-cable.com", LinkColor = Look.Text, ActiveLinkColor = Look.Live, TextAlign = ContentAlignment.MiddleCenter, LinkBehavior = LinkBehavior.HoverUnderline }, Second, 546, Col, 24, 13, false);
+            link.LinkClicked += delegate { OpenUrl(CableUrl); };
+        }
+
+        string MicName()
+        {
+            try { foreach (var m in Engine.Microphones()) if (m.Id == settings.MicId) return m.Name; } catch (COMException) { }
+            return T("ברירת המחדל של Windows", "Windows default");
+        }
+
+        void AddMic(ContextMenu menu, FlatButton pick, string id, string name)
+        {
+            var item = new MenuItem(name, delegate { settings.MicId = id; pick.Text = name; Push(); });
+            item.RadioCheck = true; item.Checked = settings.MicId == id;
+            menu.MenuItems.Add(item);
+        }
+
+        void AddToggle(Control parent, ref float y, string text, bool on, Action<bool> changed)
+        {
+            var t = Put(parent, new Toggle { Text = text, Checked = on }, 12, y, Col - 24, 32, 14, false);
+            t.CheckedChanged += delegate { changed(t.Checked); Push(); };
+            y += 34.5f;
+        }
+
+        // ---- shortcuts ----------------------------------------------------
+
+        void RegisterKeys()
+        {
+            bool any = false;
+            for (int i = 0; i < Count; i++)
+            {
+                int k = settings.Keys[i];
+                shared[i] = false;
+                watched[i] = KeyWatcher.MustWatch(k);
+                if (k != 0 && !watched[i])
+                {
+                    int mod = i == 2 || i == 3 ? 0 : 0x4000; // volume keys may repeat while held
+                    if ((k & (int)Keys.Alt) != 0) mod |= 1;
+                    if ((k & (int)Keys.Control) != 0) mod |= 2;
+                    if ((k & (int)Keys.Shift) != 0) mod |= 4;
+                    shared[i] = watched[i] = !RegisterHotKey(Handle, i + 1, mod, k & (int)Keys.KeyCode);
+                }
+                any |= watched[i];
+            }
+            watcher.Reset();
+            watchTimer.Enabled = any; // costs nothing unless such a shortcut was chosen
+            ShowKeys();
+        }
+
+        void UnregisterKeys() { watchTimer.Stop(); for (int i = 1; i <= Count; i++) UnregisterHotKey(Handle, i); }
+
+        void WatchKeys()
+        {
+            long now = Environment.TickCount;
+            for (int i = 0; i < Count; i++)
+                if (watched[i] && watcher.Step(i, KeyWatcher.IsDown(settings.Keys[i]), i == 2 || i == 3, now)) Press(i);
+        }
+
+        void Press(int shortcut)
+        {
+            switch (shortcut)
+            {
+                case 0: SetLive(!engine.Broadcasting, true); break;
+                case 1: SwitchWho(true); break;
+                case 2: musicSlider.Value += 0.05f; settings.MusicVolume = musicSlider.Value; Push(); break;
+                case 3: musicSlider.Value -= 0.05f; settings.MusicVolume = musicSlider.Value; Push(); break;
+                case 4: micToggle.Checked = !micToggle.Checked; if (settings.Cue) Cue.Play(micToggle.Checked); break;
+            }
+        }
+
+        void ShowKeys()
+        {
+            bool single = false, any = false;
+            for (int i = 0; i < Count; i++)
+            {
+                int k = settings.Keys[i];
+                any |= shared[i];
+                single |= KeyWatcher.MustWatch(k) && !KeyWatcher.IsMouse(k);
+                keyButtons[i].Text = capturing == i ? T("לחץ על מקש או עכבר", "Press a key or button") : k == 0 ? T("בחר קיצור", "Choose") : Settings.KeyText(k);
+                keyButtons[i].Ink = capturing == i || shared[i] ? Look.Live : k == 0 ? Look.Dim : Look.Text;
+                keyButtons[i].Invalidate();
+            }
+            keyHelp.Text = capturing >= 0 ? T("לחץ על מה שתרצה: מקש אחד, כמה מקשים יחד, או כפתור אמצעי או צדדי בעכבר. Esc לביטול.", "Press anything: one key, several together, or a middle or side mouse button. Esc cancels.")
+                : any ? T("הקיצור הכתום תפוס גם בתוכנה אחרת. הוא יפעיל את שתיהן.", "Another program also uses the orange shortcut. It will trigger both.")
+                : single ? T("מקש אחד בלי Ctrl או Alt פועל גם בזמן שאתה כותב בצ'אט. אם זה מפריע, בחר צירוף או כפתור בעכבר.", "A key without Ctrl or Alt also works while you type in chat. If that bothers you, choose a combination or a mouse button.")
+                : T("לחץ על קיצור כדי להחליף אותו. אפשר לבחור כל מקש, צירוף מקשים או כפתור צדדי בעכבר.", "Click a shortcut to change it. Any key, combination or side mouse button works.");
+        }
+
+        void StopCapture()
+        {
+            if (capturing < 0) return;
+            capturing = -1;
+            Application.RemoveMessageFilter(this);
+            RegisterKeys();
+        }
+
+        void Choose(Keys data)
+        {
+            for (int i = 0; i < Count; i++) if (settings.Keys[i] == (int)data) settings.Keys[i] = 0; // one action per shortcut
+            settings.Keys[capturing] = (int)data;
+            StopCapture(); settings.Save(); RefreshStatus();
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys data)
+        {
+            if (capturing < 0) return base.ProcessCmdKey(ref msg, data);
+            Keys key = data & Keys.KeyCode;
+            if (key == Keys.ControlKey || key == Keys.ShiftKey || key == Keys.Menu || key == Keys.LWin || key == Keys.RWin) return true;
+            if (key == Keys.Escape) StopCapture(); else Choose(data);
+            return true;
+        }
+
+        // Middle and side mouse buttons, only while a shortcut is being chosen.
+        public bool PreFilterMessage(ref Message m)
+        {
+            if (capturing < 0 || (m.Msg != 0x0207 && m.Msg != 0x020B)) return false;
+            Keys button = m.Msg == 0x0207 ? Keys.MButton : ((m.WParam.ToInt64() >> 16) & 0xFFFF) == 1 ? Keys.XButton1 : Keys.XButton2;
+            Choose(button | ModifierKeys);
+            return true;
+        }
+    }
+}

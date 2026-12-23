@@ -150,7 +150,7 @@ namespace SquadTunes
     sealed class Engine : IDisposable
     {
         public readonly Mixer Mixer = new Mixer();
-        public volatile string Program = "", MicId = "";
+        public volatile string Program = "", MicId = "", Targets = ""; // lists are separated by ";"
         public volatile bool Broadcasting, OnlyFriends, KeepDevices;
         public readonly DeviceGuard Guard = new DeviceGuard();
 
@@ -160,25 +160,35 @@ namespace SquadTunes
 
         // Tests receive the mix here instead of a virtual microphone.
         internal Action<float[], int> TestSink = null;
-        internal bool TestWithoutMic = false;
+        internal bool TestWithoutMic = false, TestWithoutRoutes = false;
+
+        internal volatile string LastError;
+
+        // Voice programs using a microphone right now: true when it is ours.
+        public volatile Dictionary<string, bool> Listening = new Dictionary<string, bool>();
 
         const int MaxFrames = 4096;
-        readonly DriftBuffer musicBuffer = new DriftBuffer(2, 1200), micBuffer = new DriftBuffer(1, 1080);
-        readonly float[] music = new float[MaxFrames * 2], voice = new float[MaxFrames];
+        readonly DriftBuffer micBuffer = new DriftBuffer(1, 1080);
+        readonly float[] music = new float[MaxFrames * 2], one = new float[MaxFrames * 2], voice = new float[MaxFrames];
         readonly AutoResetEvent wake = new AutoResetEvent(false);
         readonly QuietSessions quiet;
+        readonly Routes routes;
         readonly Thread thread;
         volatile bool stopping;
 
         RenderStream output;
-        CaptureStream mic, app;
-        string outputId, micId;
-        int appPid;
+        CaptureStream mic;
+        sealed class Source { public string Exe; public int Pid; public CaptureStream Stream; public DriftBuffer Buffer; }
+        volatile Source[] sources = new Source[0]; // replaced as a whole, because the sound thread reads it
+        volatile float[] tape;
+        volatile int tapeEnd;
+        string outputId, micId, connectedTargets;
         Thread testClock;
 
         public Engine(string restoreFile)
         {
             quiet = new QuietSessions(restoreFile);
+            routes = new Routes(restoreFile + ".routes");
             thread = new Thread(Run) { IsBackground = true, Name = "SquadTunes engine" };
             thread.SetApartmentState(ApartmentState.MTA);
         }
@@ -190,25 +200,29 @@ namespace SquadTunes
         {
             int devicesAge = 99;
             string cable = null, microphone = null;
+            try { if (!TestWithoutRoutes) routes.Open(); } catch (COMException) { } catch (InvalidCastException) { }
             while (!stopping)
             {
                 try
                 {
                     bool broken = (output != null && output.Faulted) || (mic != null && mic.Faulted);
-                    if (++devicesAge >= 2 || broken) { devicesAge = 0; FindDevices(out cable, out microphone); }
+                    if (++devicesAge >= 3 || broken || Targets != connectedTargets) { devicesAge = 0; FindDevices(out cable, out microphone); }
                     KeepOutput(cable);
                     KeepMic(CableFound ? microphone : null);
-                    KeepApp();
+                    KeepApps();
                 }
                 catch (Exception e) // keep the microphone alive whatever happens to one program or device
                 {
                     if (e is OutOfMemoryException) throw;
+                    LastError = e.ToString();
                 }
                 Checked = true;
                 wake.WaitOne(1000);
             }
-            StopApp();
-            try { quiet.Restore(); } catch (COMException) { }
+            // Friends' programs get the real microphone back before the cable goes silent.
+            try { if (routes.Pending) routes.Close(new ProcessTree()); } catch (COMException) { } catch (InvalidCastException) { }
+            StopAll();
+            try { quiet.Restore(null, null); } catch (COMException) { }
             if (mic != null) mic.Dispose();
             if (output != null) output.Dispose();
         }
@@ -230,6 +244,7 @@ namespace SquadTunes
                 if (IsCable(name) && (cable == null || name.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase))) d.GetId(out cable);
             }
             CableFound = cable != null || TestSink != null;
+            ConnectVoice(cable);
             if (KeepDevices) ProtectDevices(all);
             IMMDevice speaker;
             SpeakerIsCable = all.GetDefaultAudioEndpoint(Wasapi.Render, 0, out speaker) == 0 && IsCable(Wasapi.FriendlyName(speaker));
@@ -246,6 +261,35 @@ namespace SquadTunes
                 foreach (var m in mics) if (m.Id == id) microphone = id;
             }
             if (microphone == null && mics.Count > 0) microphone = mics[0].Id; // the default is our own cable: pick a real one
+        }
+
+        void ConnectVoice(string cable)
+        {
+            connectedTargets = Targets;
+            string output = null; // the microphone side of the cable
+            var tree = new ProcessTree();
+            var listening = new Dictionary<string, bool>();
+            foreach (var s in AudioSessions.All(Wasapi.Capture))
+            {
+                if (!s.Active) continue;
+                string exe = tree.Name(tree.Root(s.Pid));
+                if (exe == null || exe == "squadtunes.exe") continue;
+                bool ours;
+                listening.TryGetValue(exe, out ours);
+                listening[exe] = ours || s.OnCable;
+            }
+            Listening = listening;
+            if (TestWithoutRoutes) return;
+            if (cable != null)
+            {
+                IMMDeviceCollection list;
+                Wasapi.CreateEnumerator().EnumAudioEndpoints(Wasapi.Capture, Wasapi.Active, out list);
+                uint count;
+                list.GetCount(out count);
+                for (uint i = 0; i < count; i++) { IMMDevice d; list.Item(i, out d); if (IsCable(Wasapi.FriendlyName(d))) d.GetId(out output); }
+            }
+            string[] wanted = Settings.Split(Targets);
+            if (wanted.Length > 0 || routes.Pending) routes.Apply(tree, wanted, output);
         }
 
         void ProtectDevices(IMMDeviceEnumerator all)
@@ -353,56 +397,90 @@ namespace SquadTunes
             MicWorking = mic != null && !mic.Faulted;
         }
 
-        void KeepApp()
+        void KeepApps()
         {
-            if (!Broadcasting || !CableFound)
+            string[] wanted = Broadcasting && CableFound ? Settings.Split(Program) : new string[0];
+            if (wanted.Length == 0)
             {
                 Mixer.MusicOn = false;
-                if (app != null) { Thread.Sleep(80); StopApp(); } // let the music fade out
-                if (quiet.Pending) quiet.Restore();
+                if (sources.Length > 0) { Thread.Sleep(80); StopAll(); } // let the music fade out
+                if (quiet.Pending) quiet.Restore(null, null);
                 ProgramFound = false;
                 return;
             }
             var tree = new ProcessTree();
-            int pid = Programs.FindPid(Program, tree, appPid);
-            if (app != null && (app.Faulted || pid != appPid)) { StopApp(); quiet.Restore(); }
-            ProgramFound = pid != 0;
-            if (pid == 0) { if (quiet.Pending) quiet.Restore(); return; }
-            appPid = pid;
-
-            float boost = 1f;
-            if (OnlyFriends) boost = quiet.Apply(tree, pid);
-            if (app == null)
+            var keep = new List<Source>();
+            var pids = new List<int>();
+            var missing = new List<string>();
+            foreach (string exe in wanted)
             {
-                app = new CaptureStream("SquadTunes program", 2, musicBuffer, delegate(EventWaitHandle ready) { return Wasapi.OpenProcessLoopback(pid, ready); });
-                app.Boost = boost;
-                app.Start();
+                Source old = Array.Find(sources, delegate(Source s) { return s.Exe == exe; });
+                int pid = Programs.FindPid(exe, tree, old == null ? 0 : old.Pid);
+                if (pid == 0) continue;
+                pids.Add(pid);
+                if (old != null && old.Pid == pid && !old.Stream.Faulted) keep.Add(old); else missing.Add(exe);
             }
-            else if (OnlyFriends) app.Boost = boost;
-            else if (quiet.Pending)
+            Replace(keep);
+            ProgramFound = pids.Count > 0;
+            var quietPids = OnlyFriends ? pids : new List<int>();
+            if (!OnlyFriends && quiet.Pending)
             {
-                app.Boost = 1f;    // first stop raising the copy,
-                Thread.Sleep(60);  // let queued sound pass,
-                quiet.Restore();   // and only then return the real volume
+                foreach (var s in sources) s.Stream.Boost = 1f; // first stop raising the copies,
+                Thread.Sleep(60);                               // let queued sound pass,
             }
-            Mixer.MusicOn = true;
+            if (quiet.Pending) quiet.Restore(tree, quietPids);  // and only then return the real volume
+            foreach (var s in sources) if (OnlyFriends) s.Stream.Boost = quiet.Apply(tree, s.Pid);
+            foreach (string exe in missing)
+            {
+                int pid = Programs.FindPid(exe, tree, 0);
+                // A program started by another chosen one is already inside its sound.
+                if (pid == 0 || pids.Exists(delegate(int p) { return p != pid && tree.IsInside(pid, p); })) continue;
+                var s = new Source { Exe = exe, Pid = pid, Buffer = new DriftBuffer(2, 1200) };
+                float boost = OnlyFriends ? quiet.Apply(tree, pid) : 1f;
+                s.Stream = new CaptureStream("SquadTunes program", 2, s.Buffer, delegate(EventWaitHandle ready) { return Wasapi.OpenProcessLoopback(pid, ready); });
+                s.Stream.Boost = boost;
+                s.Stream.Start();
+                keep.Add(s);
+            }
+            sources = keep.ToArray();
+            Mixer.MusicOn = ProgramFound;
         }
 
-        void StopApp()
+        void Replace(List<Source> keep)
         {
-            if (app != null) app.Dispose();
-            app = null;
-            appPid = 0;
-            musicBuffer.Clear();
+            var old = sources;
+            if (old.Length == keep.Count) return;
+            sources = keep.ToArray();
+            foreach (var s in old) if (!keep.Contains(s)) s.Stream.Dispose();
         }
+        void StopAll() { Replace(new List<Source>()); }
 
         void Fill(float[] data, int frames)
         {
-            musicBuffer.Read(music, frames);
+            Array.Clear(music, 0, frames * 2);
+            foreach (var s in sources)
+            {
+                s.Buffer.Read(one, frames);
+                for (int i = 0; i < frames * 2; i++) music[i] += one[i];
+            }
             micBuffer.Read(voice, frames);
             Mixer.Process(music, voice, data, frames);
+            var t = tape;
+            if (t == null || tapeEnd >= t.Length) return;
+            int n = Math.Min(frames * 2, t.Length - tapeEnd);
+            Array.Copy(data, 0, t, tapeEnd, n);
+            tapeEnd += n;
         }
 
+        // Records exactly what friends receive, so the user can hear it.
+        public void StartTape(int seconds) { tape = null; tapeEnd = 0; tape = new float[seconds * 96000]; }
+        public float[] TakeTape()
+        {
+            var t = tape;
+            if (t == null || tapeEnd < t.Length) return null;
+            tape = null;
+            return t;
+        }
         void TestClock()
         {
             var data = new float[960];
