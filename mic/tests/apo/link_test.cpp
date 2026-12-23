@@ -181,7 +181,12 @@ protected:
         ::QueryPerformanceCounter(&start);
         for (ULONGLONG done = 0; done < limit_ms && !until(); done += 10) {
             for (Microphone* m : mics) m->Step();
-            do { ::Sleep(1); ::QueryPerformanceCounter(&now); } while (static_cast<ULONGLONG>((now.QuadPart - start.QuadPart) * 1000 / f.QuadPart) < done + 10);
+            // Never sleeps when it is late: one sleep can take 15 ms, longer than a whole step.
+            for (;;) {
+                ::QueryPerformanceCounter(&now);
+                if (static_cast<ULONGLONG>((now.QuadPart - start.QuadPart) * 1000 / f.QuadPart) >= done + 10) break;
+                ::Sleep(1);
+            }
         }
     }
 
@@ -208,6 +213,7 @@ TEST_F(Link, FriendsHearVoiceAndMusicAndNothingChangesWithoutMusic) {
     const auto state = dsp::InspectRing(ring_.bytes()).consumer;
     std::printf("music level %.3f / %.3f, gaps %llu, jumps %llu\n", mono.Level(1000, 2), stereo.Level(1000, 2), state.underruns, state.resyncs);
     EXPECT_GT(state.frames_injected, 48000u);
+    EXPECT_LE(state.underruns + state.resyncs, 2u) << "the music must not stutter";
 
     ::WaitForSingleObject(sender_.hProcess, 10000);
     Run({&mono, &stereo}, 100, [] { return false; });

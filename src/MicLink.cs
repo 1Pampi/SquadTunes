@@ -30,6 +30,8 @@ namespace SquadTunes
             get { return Path.Combine(Environment.GetEnvironmentVariable("ProgramData") ?? "C:\\ProgramData", "SquadTunes\\ring-v1.bin"); }
         }
 
+        public static bool Installed { get { return File.Exists(FilePath); } }
+
         // Null when the component is not installed.
         public static MicLink Open()
         {

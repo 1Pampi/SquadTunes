@@ -132,7 +132,7 @@ TEST(InstallPlan, ReplaceStrategyTakesOverTheEndpointSlot) {
 
 TEST(InstallPlan, DetectsAnExistingInstallationCaseInsensitively) {
     FxSnapshot s = Endpoint();
-    SetString(s, fx::kEndpointEffect, L"{b5f655d4-fc22-4ddb-9240-494757b5bf74}");
+    SetString(s, fx::kEndpointEffect, L"{ab6bb1af-9c4c-45b3-a592-d08b57ae3885}");
     const InstallPlan plan = PlanInstall(s, Strategy::Auto);
 
     EXPECT_EQ(plan.status, PlanStatus::AlreadyInstalled);
