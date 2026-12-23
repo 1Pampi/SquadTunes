@@ -24,11 +24,20 @@ jobs:
         env:
           SQUADTUNES_THROWAWAY_PC: 1 # this machine is deleted after the run
         run: |
-          build\mic\bin\mic-tests.exe
-          exit $LASTEXITCODE
+          $out = build\mic\bin\mic-tests.exe 2>&1 | ForEach-Object { "$_" }
+          $code = $LASTEXITCODE
+          $out
+          $why = $out | Select-String -Pattern 'Failure|FAILED|music level|Which is|actual|evaluates|exceeds|must' | Select-Object -Last 40
+          "::notice title=tests::" + (($why -replace '%', '%25') -join '%0A')
+          exit $code
       - name: Install and remove for real
         shell: pwsh
-        run: mic/tests/install-test.ps1 build/mic/bin/squadtunes-mic.exe
+        run: |
+          $out = mic/tests/install-test.ps1 build/mic/bin/squadtunes-mic.exe | ForEach-Object { "$_" }
+          $code = $LASTEXITCODE
+          $out
+          "::notice title=install::" + (($out -replace '%', '%25') -join '%0A')
+          exit $code
       - name: Keep the files
         uses: actions/upload-artifact@v4
         with:
