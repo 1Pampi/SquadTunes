@@ -263,16 +263,19 @@ struct Editor: View {
     private var wave: some View {
         GeometryReader { box in
             Canvas { g, size in
-                let w = size.width / Double(max(1, draft.bars.count))
+                let high = Double(size.height), w = Double(size.width) / Double(max(1, draft.bars.count))
                 for (i, b) in draft.bars.enumerated() {
-                    let t = Double(i) / Double(draft.bars.count) * draft.long, h = max(2, Double(b) * size.height * 0.9)
-                    g.fill(Path(CGRect(x: Double(i) * w, y: (size.height - h) / 2, width: max(1, w - 0.5), height: h)), with: .color(t >= draft.from && t <= draft.to ? .live : Color(0x4a5057)))
+                    let t: Double = Double(i) / Double(draft.bars.count) * draft.long
+                    let h: Double = max(2, Double(b) * high * 0.9)
+                    let bar = CGRect(x: Double(i) * w, y: (high - h) / 2, width: max(1, w - 0.5), height: h)
+                    let shade: Color = t >= draft.from && t <= draft.to ? Color.live : Color(0x4a5057)
+                    g.fill(Path(bar), with: .color(shade))
                 }
             }
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 0).onChanged { d in
                 guard ready else { return }
-                func at(_ x: Double) -> Double { x / box.size.width * draft.long }
+                func at(_ x: CGFloat) -> Double { Double(x) / Double(box.size.width) * draft.long }
                 if grip == nil { grip = abs(at(d.startLocation.x) - draft.from) < abs(at(d.startLocation.x) - draft.to) }
                 draft.cut(start: grip!, at(d.location.x))
             }.onEnded { _ in grip = nil })
