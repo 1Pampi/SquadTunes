@@ -1,0 +1,41 @@
+// Draws the window off-screen (never takes focus) and measures resource use while sharing.
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+using SquadTunes;
+
+static class Shots
+{
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr w, int cmd);
+    static void Pump(int ms) { var s = Stopwatch.StartNew(); while (s.ElapsedMilliseconds < ms) { Application.DoEvents(); Thread.Sleep(10); } }
+    static void Save(Form f, string name) { f.Refresh(); using (var b = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b, new Rectangle(0, 0, f.Width, f.Height)); b.Save(Path.Combine(Dir, name + ".png")); } }
+    static string Dir;
+    static object Call(object o, string m, params object[] a) { return o.GetType().GetMethod(m, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(o, a); }
+
+    [STAThread]
+    static void Main(string[] args)
+    {
+        Dir = args[0]; Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
+        string ini = Path.Combine(Dir, "shots.ini"), restore = Path.Combine(Dir, "shots-restore.txt"); File.Delete(ini);
+        var set = new Settings(ini) { Program = "chrome.exe" };
+        var e = new Engine(restore); e.Start();
+        var f = new MainForm(set, e, false) { StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000), ShowInTaskbar = false };
+        ShowWindow(f.Handle, 8); Pump(3000); Save(f, "1-missing");
+        e.TestSink = delegate { }; e.TestWithoutMic = true; e.MicWorking = true; e.Wake(); Pump(2500); Save(f, "2-ready");
+        Call(f, "SetLive", true, false); Pump(2500); Console.WriteLine("music level " + e.Mixer.MusicLevel); ((Slider)f.GetType().GetField("musicSlider", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(f)).ShowLevel(0.3f); Save(f, "3-live");
+        Call(f, "Page", true); Pump(300); Save(f, "4-options");
+        set.English = true; Call(f, "Build"); Pump(300); Save(f, "5-options-en"); Call(f, "Page", false); Pump(2500); Save(f, "6-live-en");
+        var p = Process.GetCurrentProcess();
+        var v = p.TotalProcessorTime; Pump(10000); p.Refresh(); Console.WriteLine("open behind a game: cpu {0:F3}%", (p.TotalProcessorTime - v).TotalSeconds / 10 / Environment.ProcessorCount * 100);
+        ShowWindow(f.Handle, 0); Pump(1000);
+        var c = p.TotalProcessorTime; int g = GC.CollectionCount(0); Pump(12000); p.Refresh();
+        Console.WriteLine("hidden+sharing: cpu {0:F3}% of the whole computer, private {1:F1} MB, working set {2:F1} MB, collections {3}",
+            (p.TotalProcessorTime - c).TotalSeconds / 12 / Environment.ProcessorCount * 100, p.PrivateMemorySize64 / 1048576.0, p.WorkingSet64 / 1048576.0, GC.CollectionCount(0) - g);
+        e.Dispose(); Environment.Exit(0);
+    }
+}
