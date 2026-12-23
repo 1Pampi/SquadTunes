@@ -20,8 +20,8 @@ jobs:
           if command -v dnf; then dnf install -yq pipewire pipewire-utils wireplumber sox dbus-daemon python3 gawk util-linux procps-ng
           else apt-get update -q && apt-get install -yq --no-install-recommends pipewire pipewire-bin wireplumber sox dbus python3 gawk util-linux procps; fi
           mkdir -p /run/systemd/seats /run/systemd/sessions /run/systemd/users /run/systemd/machines # a container has no login manager, and older versions of wireplumber stop without it
-      - name: Decisions
-        run: python3 linux/tests/test_plan.py
+      - name: Decisions, disk and web
+        run: python3 linux/tests/test_plan.py && python3 linux/tests/test_app.py
       - name: Real sound server
         run: |
           code=0; bash linux/tests/real.sh > out.txt 2>&1 || code=$?
