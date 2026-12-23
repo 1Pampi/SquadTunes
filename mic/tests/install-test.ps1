@@ -22,4 +22,17 @@ Check 'removal succeeds' ($LASTEXITCODE -eq 0)
 foreach ($p in $files + $keys) { Check "gone: $p" (-not (Test-Path -LiteralPath $p)) }
 $left = if (Test-Path -LiteralPath $fx) { (Get-Item -LiteralPath $fx).Property } else { @() }
 Check "nothing left in the microphone ($left)" (@($left).Count -eq 0)
+# Realtek installs a service that needs Windows Audio, and then Windows refuses to stop Windows Audio alone.
+$exe = "$env:TEMP\needs-audio.exe"
+Set-Content "$env:TEMP\needs-audio.cs" 'class S : System.ServiceProcess.ServiceBase { static void Main() { Run(new S()); } }'
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /r:System.ServiceProcess.dll "/out:$exe" "$env:TEMP\needs-audio.cs"
+Set-Service Audiosrv -StartupType Manual
+Start-Service Audiosrv
+New-Service needs-audio -BinaryPathName $exe -DependsOn Audiosrv | Out-Null
+Start-Service needs-audio
+function ServicePid($n) { (Get-CimInstance Win32_Service -Filter "Name='$n'").ProcessId }
+$one = ServicePid Audiosrv; $two = ServicePid needs-audio
+& $Tool restart-audio
+Check 'Windows Audio restarts although another service needs it' ($LASTEXITCODE -eq 0 -and (ServicePid Audiosrv) -ne $one -and (Get-Service Audiosrv).Status -eq 'Running')
+Check 'the other service runs again' ((Get-Service needs-audio).Status -eq 'Running' -and (ServicePid needs-audio) -ne $two)
 exit $bad
