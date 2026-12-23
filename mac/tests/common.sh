@@ -6,8 +6,9 @@ none() { awk -v a="$1" 'BEGIN{print (a + 0 == a && a < 0.002) ? 1 : 0}'; }
 now() { perl -MTime::HiRes=time -e 'print time'; }
 level() { $W level "$T/$1.raw" "$(echo "$2 - $T0" | bc)" 1.5 "$3"; }
 events() { osascript -e 'tell application "System Events" to tell process "SquadTunes"' "$@" -e 'end tell' 2>&1; }
-texts() { events -e 'set r to ""' -e 'repeat with e in (entire contents of window 1)' -e 'try' -e 'set r to r & (value of e as text) & "|"' -e 'end try' -e 'end repeat' -e 'return r'; }
-press() { events -e 'repeat with w in windows' -e 'repeat with e in (entire contents of w)' -e 'try' -e "if role of e is \"AXButton\" and (name of e is \"$1\" or description of e is \"$1\") then" -e 'click e' -e 'return "pressed"' -e 'end if' -e 'end try' -e 'end repeat' -e 'end repeat' -e 'return "no button"'; }
+# The list is kept first: walking over "entire contents" itself gives references that do not answer.
+texts() { events -e 'set r to ""' -e 'set all to entire contents of window 1' -e 'repeat with e in all' -e 'try' -e 'set r to r & (value of e as text) & "|"' -e 'end try' -e 'try' -e 'set r to r & (name of e as text) & "|"' -e 'end try' -e 'end repeat' -e 'return r' | sed 's/missing value|//g'; }
+press() { events -e 'repeat with n from 1 to count of windows' -e 'set all to entire contents of window n' -e 'repeat with e in all' -e 'try' -e 'if role of e is "AXButton" then' -e 'set t to {}' -e 'try' -e 'set end of t to name of e' -e 'end try' -e 'try' -e 'set end of t to description of e' -e 'end try' -e "if t contains \"$1\" then" -e 'perform action "AXPress" of e' -e 'return "pressed"' -e 'end if' -e 'end if' -e 'end try' -e 'end repeat' -e 'end repeat' -e 'return "no button"'; }
 picture() {
   set -- "$1" $(events -e 'set p to position of window 1' -e 'set s to size of window 1' -e 'return ((item 1 of p) as text) & " " & (item 2 of p) & " " & (item 1 of s) & " " & (item 2 of s)')
   screencapture -x -R "$2,$3,$4,$5" "$T/$1.png" && sips -Z 700 -s format jpeg -s formatOptions 50 "$T/$1.png" --out "build/$1.jpg" > /dev/null; echo "picture $1: window $2 $3 $4 $5, $(stat -f %z "build/$1.jpg") bytes"

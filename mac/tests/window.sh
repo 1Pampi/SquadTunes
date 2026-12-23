@@ -15,7 +15,7 @@ A=$(pgrep -x SquadTunes); check "nobody listens: it waits, and the microphone is
 C0=$(ps -o time= -p "$A"); sleep 5; echo "COST waiting: $C0 -> $(ps -o time= -p "$A") in 5 seconds, $(($(ps -o rss= -p "$A") / 1024)) MB"
 $W rec "BlackHole 2ch" "$T/friends.raw" 45 & R1=$!; $W rec "BlackHole 64ch" "$T/ears.raw" 45 & R2=$!; T0=$(now)
 sleep 3; VOICE=$(now); sleep 2; SAYS=$(texts)
-P1=$(press player); P2=$(press "Start sharing"); sleep 3; SHARE=$(now); sleep 2; SENDS=$(texts); picture sharing
+events -e "return entire contents of window 1" | cut -c1-280 | sed "s/^/error? tree: /"; P1=$(press player); P2=$(press "Start sharing"); sleep 3; SHARE=$(now); sleep 2; SENDS=$(texts); picture sharing
 C0=$(ps -o time= -p "$A"); sleep 4; echo "COST sharing: $C0 -> $(ps -o time= -p "$A") in 4 seconds, $(($(ps -o rss= -p "$A") / 1024)) MB"
 P3=$(press "Only friends"); sleep 2; ONLY=$(now); sleep 2
 events -e 'click (first button of window 1 whose subrole is "AXCloseButton")' > /dev/null; sleep 1; CLOSED=$(now); sleep 2; open $APP; sleep 1

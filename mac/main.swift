@@ -24,7 +24,9 @@ if list || programs.isEmpty {
 guard let friends = Device.named(to) else { print("\(to) is not installed. See the instructions."); exit(1) }
 let engine = Engine(friends: friends, programs: programs, onlyFriends: only, music: volume)
 func look() { do { try engine.refresh() } catch { print("SquadTunes: \(error)") } }
+let began = Date()
 look()
+print("started in \(Int(Date().timeIntervalSince(began) * 1000)) ms")
 print("sharing \(programs.joined(separator: ", ")) in \(friends.name)")
 var changes = [address(kAudioHardwarePropertyProcessObjectList), address(kAudioHardwarePropertyDefaultInputDevice), address(kAudioHardwarePropertyDefaultOutputDevice)]
 for i in changes.indices { AudioObjectAddPropertyListenerBlock(system, &changes[i], .main) { _, _ in look() } }
