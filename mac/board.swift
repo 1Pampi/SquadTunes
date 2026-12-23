@@ -334,7 +334,7 @@ struct BoardCard: View {
                 Button(say("עצור הכול", "Stop all")) { model.stopClips() }.buttonStyle(Key()).disabled(model.playing.isEmpty)
             }
             if !model.boardNote.isEmpty { Text(model.boardNote).foregroundStyle(Color.dim).font(.footnote) }
-            HStack(spacing: 6) { who(0, say("כולם", "Everyone")); who(1, say("רק החברים", "Friends only")); who(2, say("רק אני", "Only me")) }
+            Choice(titles: [say("כולם", "Everyone"), say("רק החברים", "Friends only"), say("רק אני", "Only me")], chosen: $model.clipWho, height: 34)
             HStack { Text(say("עוצמת הקטעים", "Clip volume")); Spacer(); Text(verbatim: "\(Int((model.clipVolume * 100).rounded()))%").foregroundStyle(Color.dim).monospacedDigit() }
             Slider(value: $model.clipVolume, in: 0...1).tint(.live).accessibilityLabel(say("עוצמת הקטעים", "Clip volume"))
         }
@@ -342,16 +342,15 @@ struct BoardCard: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(dropping ? Color.live : .clear, lineWidth: 2).allowsHitTesting(false))
     }
 
-    private func who(_ n: Int, _ title: String) -> some View {
-        Button(title) { model.clipWho = n }.buttonStyle(Key(fill: model.clipWho == n ? .bright : .panel, ink: model.clipWho == n ? .back : .dim, height: 34)).accessibilityAddTraits(model.clipWho == n ? .isSelected : [])
-    }
-
     private func tile(_ c: Saved) -> some View {
         let on = model.playing.contains(c.id)
         return ZStack(alignment: .topTrailing) {
             Button { model.play(c.id) } label: {
                 VStack(spacing: 0) {
-                    Face(image: board.face(c), name: c.name).frame(height: 66)
+                    Face(image: board.face(c), name: c.name).frame(height: 66).overlay {
+                        // Another press stops it. Nothing here moves while it plays, so a game loses nothing.
+                        if on { Color.black.opacity(0.45).overlay { Image(systemName: "stop.fill").font(.system(size: 22)).foregroundStyle(Color.bright) } }
+                    }
                     Text(verbatim: c.name).font(.system(size: 13)).lineLimit(1).padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 28)
                 }.background(Color.raised).clipShape(.rect(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).stroke(on ? Color.live : .clear, lineWidth: 2)).contentShape(.rect)
             }.buttonStyle(.plain).accessibilityLabel(c.name).accessibilityAddTraits(on ? .isSelected : [])

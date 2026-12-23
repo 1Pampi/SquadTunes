@@ -50,6 +50,18 @@ code { display: block; direction: ltr; text-align: left; background: var(--back)
 @media (min-width: 820px) { .pc main { max-width: 980px; grid-template-columns: 1fr 1fr; } .pc header, .pc #live { grid-column: 1 / -1; } }
 @media (max-width: 480px) { #face { grid-template-columns: 1fr; } .phone #clips { grid-template-columns: repeat(3, 1fr); } }
 .off main > :not(header) { opacity: .4; pointer-events: none; }
+button, .key { transition: transform .12s ease-out, filter .12s; } button:active:not(:disabled), .file:active { transform: scale(.97); }
+@media (hover: hover) { :is(.key, .file, #live, .tile > button:first-child):hover:not(:disabled) { filter: brightness(1.1); } }
+/* The light part slides to the choice. A browser that does not know :has keeps the simple one. */
+@supports selector(:has(a)) {
+  .pick { position: relative; --pad: 0px; --n: 2; --at: 0; --one: calc((100% - 2 * var(--pad) - (var(--n) - 1) * 6px) / var(--n)); } #who { --pad: 6px; } #clipwho { --n: 3; }
+  .pick:has(> :nth-child(2)[aria-pressed=true]) { --at: 1; } .pick:has(> :nth-child(3)[aria-pressed=true]) { --at: 2; }
+  .pick:has(> [aria-pressed=true])::before { content: ""; position: absolute; top: var(--pad); bottom: var(--pad); width: var(--one); inset-inline-start: calc(var(--pad) + var(--at) * (var(--one) + 6px)); border-radius: 12px; background: var(--text); transition: inset-inline-start .24s cubic-bezier(.2, .9, .3, 1); }
+  .pick button { position: relative; transition: color .16s, transform .12s; } .pick button[aria-pressed=true] { background: none; }
+}
+/* Another press stops it. Nothing moves while it plays. */
+.tile b { position: relative; } .tile > button[aria-pressed=true] b::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--text), var(--text)) center / 20px 20px no-repeat, #0008; }
+@media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } button:active:not(:disabled), .file:active { transform: none; } }
 </style>
 </head>
 <body class="off phone">
