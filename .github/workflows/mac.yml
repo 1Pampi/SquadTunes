@@ -1,0 +1,32 @@
+name: Mac
+on:
+  push:
+    branches: [mac-app]
+    paths: ['mac/**', '.github/workflows/mac.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and prove
+        run: |
+          code=0
+          bash mac/tests/machine.sh > out.txt 2>&1 || code=$?
+          cat out.txt
+          # readable on the public page of the run, without signing in
+          python3 mac/tests/report.py result out.txt
+          exit $code
+      # The page shows about 50 notes of one run, so only two pictures at a time.
+      - name: Picture phone
+        if: always() && matrix.os == 'macos-15-intel'
+        run: python3 mac/tests/report.py phone mac/build/phone.jpg
+      - name: Picture code
+        if: always() && matrix.os == 'macos-15-intel'
+        run: python3 mac/tests/report.py code mac/build/code.jpg
