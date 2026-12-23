@@ -364,6 +364,14 @@ struct Main: View {
         app.submenu = NSMenu()
         app.submenu!.addItem(withTitle: say("לצאת מ־SquadTunes", "Quit SquadTunes"), action: #selector(NSApplication.terminate), keyEquivalent: "q")
         bar.addItem(app)
+        // Without this menu copy and paste do not work in the name of a clip.
+        let edit = NSMenuItem()
+        edit.submenu = NSMenu(title: say("עריכה", "Edit"))
+        for (title, action, key) in [(say("גזור", "Cut"), #selector(NSText.cut(_:)), "x"), (say("העתק", "Copy"), #selector(NSText.copy(_:)), "c"),
+                                     (say("הדבק", "Paste"), #selector(NSText.paste(_:)), "v"), (say("בחר הכול", "Select all"), #selector(NSText.selectAll(_:)), "a")] {
+            edit.submenu!.addItem(withTitle: title, action: action, keyEquivalent: key)
+        }
+        bar.addItem(edit)
         NSApp.mainMenu = bar
         model.begin()
         open()
