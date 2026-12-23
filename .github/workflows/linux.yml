@@ -19,4 +19,9 @@ jobs:
       - name: Tools
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends pipewire pipewire-bin wireplumber sox dbus
       - name: Real sound server
-        run: bash linux/tests/real.sh
+        run: |
+          code=0; bash linux/tests/real.sh > out.txt 2>&1 || code=$?
+          cat out.txt
+          # readable on the public page of the run, without signing in
+          python3 -c "print('::notice title=result::' + open('out.txt', errors='replace').read()[:30000].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))"
+          exit $code

@@ -2,10 +2,11 @@
 # The proof on a real PipeWire: a pretend microphone (700 Hz), a pretend player (1000 Hz) and pretend voice programs that record.
 # Needs: pipewire, wireplumber, sox. Uses a sound server of its own, never the one of the desktop.
 set -u
-cd "$(dirname "$0")/.."
+SELF=$(realpath "$0"); cd "$(dirname "$SELF")/.."
+# a sound server needs a message bus of its own
+if [ -z "${ST_BUS:-}" ]; then ST_BUS=1 exec dbus-run-session -- bash "$SELF"; fi
 T=$(mktemp -d); export XDG_RUNTIME_DIR=$T/run HOME=$T/home XDG_STATE_HOME=$T/state XDG_CONFIG_HOME=$T/config PIPEWIRE_LATENCY=480/48000
 unset PIPEWIRE_REMOTE WAYLAND_DISPLAY DISPLAY; mkdir -p "$XDG_RUNTIME_DIR" "$HOME"; chmod 700 "$XDG_RUNTIME_DIR"
-if [ -z "${ST_BUS:-}" ]; then ST_BUS=1 exec dbus-run-session -- "$0" "$@"; fi
 FAILED=0
 check() { if [ "$2" = 1 ]; then echo "PASS $1  [$3]"; else echo "FAIL $1  [$3]"; FAILED=1; fi; }
 level() { sox "$1" -n trim "$2" "$3" remix - sinc -n 4096 "$(($4 - 60))-$(($4 + 60))" stat 2>&1 | awk '/RMS.*amplitude/{print $3}'; }
