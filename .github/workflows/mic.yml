@@ -1,0 +1,42 @@
+name: Microphone component
+on:
+  push:
+    branches: [mic-component]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -S mic -B build/mic -A x64
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build build/mic --config Release --parallel
+          if ($LASTEXITCODE) { exit 1 }
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ /platform:x64 /codepage:65001 /r:System.Core.dll /out:build\mic\bin\link-sender.exe src\MicLink.cs mic\tests\LinkSender.cs
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Test
+        shell: pwsh
+        env:
+          SQUADTUNES_THROWAWAY_PC: 1 # this machine is deleted after the run
+        run: |
+          build\mic\bin\mic-tests.exe
+          exit $LASTEXITCODE
+      - name: Install and remove for real
+        shell: pwsh
+        run: mic/tests/install-test.ps1 build/mic/bin/squadtunes-mic.exe
+      - name: Keep the files
+        uses: actions/upload-artifact@v4
+        with:
+          name: mic
+          if-no-files-found: error
+          path: |
+            build/mic/bin/squadtunes_mic.dll
+            build/mic/bin/squadtunes-mic.exe
+      - name: Checksums
+        shell: pwsh
+        run: Get-FileHash build/mic/bin/squadtunes_mic.dll, build/mic/bin/squadtunes-mic.exe | Format-List

@@ -1,0 +1,5 @@
+#define SOMIKE_FILE_DESCRIPTION "SquadTunes microphone injector (capture APO)"
+#define SOMIKE_INTERNAL_NAME "squadtunes_mic"
+#define SOMIKE_ORIGINAL_FILENAME "squadtunes_mic.dll"
+#define SOMIKE_FILE_TYPE VFT_DLL
+#include "somike/common/version_info.rc.inc"
