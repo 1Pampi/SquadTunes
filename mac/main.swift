@@ -16,7 +16,7 @@ while !arguments.isEmpty {
     }
 }
 if list || programs.isEmpty {
-    for d in Device.all { print("device: \(d.name)  in \(d.inputs) out \(d.outputs) rate \(Int(d.rate))") }
+    for d in Device.all { print("device: \(d.name)  in \(d.inputs) out \(d.outputs) rate \(Int(d.rate)) width \(d.width)") }
     for p in Program.all { print("program: \(p.name)\(p.plays ? "  plays" : "")\(p.listens ? "  listens" : "")") }
     exit(0)
 }
@@ -25,7 +25,7 @@ let engine = Engine(friends: friends, programs: programs, onlyFriends: only, mus
 func look() { do { try engine.refresh() } catch { print("SquadTunes: \(error)") } }
 look()
 print("sharing \(programs.joined(separator: ", ")) in \(friends.name)")
-var changes = [address(kAudioHardwarePropertyProcessObjectList), address(kAudioHardwarePropertyDefaultInputDevice)]
+var changes = [address(kAudioHardwarePropertyProcessObjectList), address(kAudioHardwarePropertyDefaultInputDevice), address(kAudioHardwarePropertyDefaultOutputDevice)]
 for i in changes.indices { AudioObjectAddPropertyListenerBlock(system, &changes[i], .main) { _, _ in look() } }
 var ends: [DispatchSourceSignal] = []
 for s in [SIGINT, SIGTERM] {

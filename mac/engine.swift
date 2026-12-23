@@ -9,6 +9,7 @@ import Foundation
 /// Read by the sound thread, so it is plain memory: no locks and no Swift objects there.
 struct Levels {
     var music: Float = 0.5, voice: Float = 1
+    var width: Float = 1 // the tap makes the music weaker by the pairs of channels that its device has, so this returns it
     var musicNow: Float = 0, voiceNow: Float = 0
     var musicPeak: Float = 0, voicePeak: Float = 0
 }
@@ -40,6 +41,8 @@ final class Engine {
     func refresh() throws {
         guard let mic = Device.microphone, mic.id != friends.id else { stop(); throw Problem("Choose your real microphone in the system's sound settings") }
         let now = wanted
+        let playsOn = now.flatMap { objects($0, kAudioProcessPropertyDevices, kAudioObjectPropertyScopeOutput) }.map(Device.init)
+        levels.pointee.width = max(1, Float((playsOn.isEmpty ? [Device.headphones].compactMap { $0 } : playsOn).map(\.width).max() ?? 2) / 2)
         if joined != 0 && mic.uid == microphone {
             if now == tapped { return }
             description.processes = now
@@ -89,7 +92,7 @@ final class Engine {
         let voiceFrames = Int(mic.mDataByteSize) / 4 / max(1, micWide), songFrames = Int(music.mDataByteSize) / 4 / max(1, musicWide)
         var musicTop: Float = 0, voiceTop: Float = 0
         for f in 0..<frames {
-            levels.pointee.musicNow += (levels.pointee.music - levels.pointee.musicNow) * 0.001
+            levels.pointee.musicNow += (levels.pointee.music * levels.pointee.width - levels.pointee.musicNow) * 0.001
             levels.pointee.voiceNow += (levels.pointee.voice - levels.pointee.voiceNow) * 0.001
             let v = voice != nil && f < voiceFrames ? voice![f * micWide] * levels.pointee.voiceNow : 0
             voiceTop = max(voiceTop, abs(v))

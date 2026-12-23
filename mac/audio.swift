@@ -41,9 +41,17 @@ struct Device {
     var inputs: Int { objects(id, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput).count }
     var outputs: Int { objects(id, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput).count }
 
+    /// How many channels it plays: 2 in headphones, more in some sound cards.
+    var width: Int {
+        objects(id, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput).reduce(0) { sum, stream in
+            sum + Int(value(stream, kAudioStreamPropertyVirtualFormat, AudioStreamBasicDescription())?.mChannelsPerFrame ?? 0)
+        }
+    }
+
     static var all: [Device] { objects(system, kAudioHardwarePropertyDevices).map(Device.init) }
     static func named(_ name: String) -> Device? { all.first { $0.name == name || $0.uid == name } }
     static func usual(_ selector: AudioObjectPropertySelector) -> Device? { value(system, selector, AudioObjectID(0)).flatMap { $0 == 0 ? nil : Device(id: $0) } }
+    static var headphones: Device? { usual(kAudioHardwarePropertyDefaultOutputDevice) }
     static var microphone: Device? { usual(kAudioHardwarePropertyDefaultInputDevice) }
 }
 

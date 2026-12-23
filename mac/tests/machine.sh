@@ -12,4 +12,7 @@ for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/App
   sudo sqlite3 "$db" "create temp table t as select * from access where service='kTCCServiceMicrophone'; update t set service='kTCCServiceAudioCapture'; insert or replace into access select * from t; select client, auth_value from access where service='kTCCServiceAudioCapture';"
 done
 sudo killall tccd; sleep 1
-bash mac/tests/real.sh
+code=0
+bash mac/tests/real.sh "BlackHole 2ch" "BlackHole 64ch" || code=1
+bash mac/tests/real.sh "BlackHole 64ch" "BlackHole 2ch" || code=1
+exit $code
