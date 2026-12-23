@@ -230,9 +230,40 @@ struct Card<Content: View>: View {
 
 struct Key: ButtonStyle {
     var fill = Color.raised, ink = Color.bright, height = 40.0, font = Font.system(size: 14, weight: .semibold)
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(font).foregroundStyle(ink).frame(maxWidth: .infinity, minHeight: height).background(fill, in: .rect(cornerRadius: 12))
-            .opacity(configuration.isPressed ? 0.7 : 1).contentShape(.rect)
+    func makeBody(configuration: Configuration) -> some View { Look(style: self, configuration: configuration) }
+
+    /// Lighter under the mouse, pale when there is nothing to press, and long words never touch the edges.
+    private struct Look: View {
+        let style: Key, configuration: Configuration
+        @Environment(\.isEnabled) private var enabled
+        @Environment(\.accessibilityReduceMotion) private var still
+        @State private var over = false
+        var body: some View {
+            configuration.label.font(style.font).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 8).foregroundStyle(style.ink)
+                .frame(maxWidth: .infinity, minHeight: style.height).background(style.fill, in: .rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(over && enabled ? 0.07 : 0)).allowsHitTesting(false))
+                .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.8 : 1).scaleEffect(configuration.isPressed && !still ? 0.97 : 1)
+                .animation(still ? nil : .easeOut(duration: 0.12), value: configuration.isPressed).contentShape(.rect).onHover { over = $0 }
+        }
+    }
+}
+
+/// One of a few: the light part slides to the choice, also when the phone chose.
+struct Choice: View {
+    let titles: [String]
+    @Binding var chosen: Int
+    var height = 40.0
+    @Namespace private var space
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(titles.indices, id: \.self) { n in
+                Button(titles[n]) { chosen = n }.buttonStyle(Key(fill: .clear, ink: n == chosen ? .back : .dim, height: height))
+                    .background { if n == chosen { RoundedRectangle(cornerRadius: 12).fill(Color.bright).matchedGeometryEffect(id: "chosen", in: space) } }
+                    .accessibilityAddTraits(n == chosen ? .isSelected : [])
+            }
+        }.animation(still ? nil : .spring(response: 0.28, dampingFraction: 0.85), value: chosen)
     }
 }
 
@@ -247,7 +278,12 @@ struct Main: View {
                     Spacer()
                     if model.need == .nothing { Button(say("שלט מהטלפון", "Phone remote")) { model.phoneOpen = true }.buttonStyle(Key(height: 34)).frame(width: 130) }
                 }
-                if model.need == .nothing { Text(model.status).foregroundStyle(model.good ? Color.good : .dim).font(.system(size: 15)).accessibilityIdentifier("status") }
+                if model.need == .nothing {
+                    HStack(spacing: 7) {
+                        Circle().fill(model.good ? Color.good : model.sharing ? Color.live : Color.raised).frame(width: 9, height: 9).accessibilityHidden(true)
+                        Text(model.status).foregroundStyle(model.good ? Color.good : .dim).font(.system(size: 15)).accessibilityIdentifier("status")
+                    }
+                }
             }
             switch model.need {
             case .blackhole: missing
@@ -286,10 +322,7 @@ struct Main: View {
     }
 
     @ViewBuilder private var controls: some View {
-        HStack(spacing: 6) {
-            side(say("כולם שומעים", "Everyone hears"), false)
-            side(say("רק החברים", "Only friends"), true)
-        }.padding(6).background(Color.panel, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.edge))
+        Choice(titles: [say("כולם שומעים", "Everyone hears"), say("רק החברים", "Only friends")], chosen: Binding { model.onlyFriends ? 1 : 0 } set: { model.onlyFriends = $0 == 1 }).padding(6).background(Color.panel, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.edge))
         Card {
             loud(say("עוצמה אצלי", "Volume for me"), $model.mine, 0.05).disabled(model.onlyFriends).opacity(model.onlyFriends ? 0.45 : 1)
             loud(say("עוצמה אצל החברים", "Volume for friends"), $model.volume, 0)
@@ -317,11 +350,6 @@ struct Main: View {
     @ViewBuilder private func loud(_ title: String, _ value: Binding<Double>, _ least: Double) -> some View {
         HStack { Text(title); Spacer(); Text(verbatim: "\(Int((value.wrappedValue * 100).rounded()))%").foregroundStyle(Color.dim).monospacedDigit() }
         Slider(value: value, in: least...1).tint(.live).accessibilityLabel(title)
-    }
-
-    private func side(_ title: String, _ only: Bool) -> some View {
-        let on = model.onlyFriends == only
-        return Button(title) { model.onlyFriends = only }.buttonStyle(Key(fill: on ? .bright : .panel, ink: on ? .back : .dim)).accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func row(_ r: Model.Row) -> some View {
