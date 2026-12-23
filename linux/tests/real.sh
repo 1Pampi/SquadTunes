@@ -42,7 +42,7 @@ d() { level "$T/discord.wav" "$(since "$1" "$D0" "$2")" "$3" "$4"; }
 e() { level "$T/ears.wav" "$(since "$1" "$E0" "$2")" "$3" "$4"; }
 ticks() { cat $(pgrep -f 'squadtunes|pw-dump|pw-record --target 0 --rate' | sed 's|.*|/proc/&/stat|') 2>/dev/null | awk '{s += $14 + $15} END{print s}'; }
 
-app --hidden > "$T/app.log" 2>&1 & APP=$!
+python3 squadtunes.py --hidden > "$T/app.log" 2>&1 & APP=$!
 sleep 2; app --toggle; sleep 3; echo "state: $(tell state)"; SHARE=$(now); C0=$(ticks); sleep 5; C1=$(ticks); pw-link -l > "$T/during"
 pw-record --target microphone --channels 2 -P '{ "node.name": "game", "application.process.binary": "cs2" }' "$T/game.wav" & GAME=$!; sleep 3; echo "state: $(tell state)"
 tell who friends > /dev/null; sleep 2; ONLY=$(now); timeout 3 pw-dump --monitor | grep -c '^\]' > "$T/reports"; pw-link -l > "$T/only"
@@ -50,7 +50,7 @@ tell who everyone > /dev/null; tell mine 30 > /dev/null; sleep 2; LOW=$(now); sl
 app --clip boom; HIT=$(now); sleep 3; app --keep; echo "keep: $?"; tell who friends > /dev/null; sleep 2
 MEMORY=$(cat $(pgrep -f 'squadtunes' | sed 's|.*|/proc/&/smaps_rollup|') 2>/dev/null | awk '/^Pss:/{s += $2} END{print int(s / 1024)}')
 kill -9 $APP; sleep 2; DEAD=$(now); pw-link -l > "$T/after"; LEFT=$(pw-dump | grep -c '"squadtunes-'); sleep 2
-app --hidden > "$T/app2.log" 2>&1 & APP=$!
+python3 squadtunes.py --hidden > "$T/app2.log" 2>&1 & APP=$!
 sleep 2; app --toggle; sleep 2; AGAIN=$(now); sleep 1.5; app --quit; wait $APP; QUIT=$?; sleep 1.5; CLOSED=$(now); LEFT2=$(pw-dump | grep -c '"squadtunes-'); sleep 2
 kill -INT $DISCORD $GAME $EARS; wait $DISCORD $GAME $EARS 2>/dev/null
 cat "$T/app.log" "$T/app2.log"
