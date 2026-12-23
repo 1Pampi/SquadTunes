@@ -294,7 +294,7 @@ namespace SquadTunes
                 if (exe == null || exe == "squadtunes.exe") continue;
                 bool ours;
                 listening.TryGetValue(exe, out ours);
-                listening[exe] = ours || s.OnCable != InMic;
+                listening[exe] = ours || (InMic ? MicLink.IsIn(s.Device) : s.OnCable); // another microphone does not get the music
                 if (!kinds.ContainsKey(exe)) kinds[exe] = Games.IsGame(s.Id);
             }
             var games = new List<string>();
@@ -442,7 +442,7 @@ namespace SquadTunes
             if (InMic)
             {
                 // Also for a moment after sharing stops, so the music fades out instead of being cut.
-                if ((Broadcasting && ProgramFound) || tape != null) link.Start(Fill); else if (!Mixer.MusicOn && Mixer.MusicLevel < 0.001f) link.Stop();
+                if (Broadcasting && ProgramFound) link.Start(Fill); else if (!Mixer.MusicOn && Mixer.MusicLevel < 0.001f) link.Stop();
                 OutputWorking = true;
                 return;
             }
@@ -565,14 +565,46 @@ namespace SquadTunes
             micBuffer.Read(voice, frames);
             Mixer.Process(music, voice, data, frames);
             var t = tape;
-            if (t == null || tapeEnd >= t.Length) return;
+            if (t == null || InMic || tapeEnd >= t.Length) return;
             int n = Math.Min(frames * 2, t.Length - tapeEnd);
             Array.Copy(data, 0, t, tapeEnd, n);
             tapeEnd += n;
         }
 
         // Records exactly what friends receive, so the user can hear it.
-        public void StartTape(int seconds) { tape = null; tapeEnd = 0; tape = new float[seconds * 96000]; }
+        public void StartTape(int seconds) { tape = null; tapeEnd = 0; tape = new float[seconds * 96000]; if (InMic) RecordMic(tape); }
+
+        // The user's own microphone already carries voice and music together, so that is what is recorded.
+        void RecordMic(float[] to)
+        {
+            var t = new Thread(delegate()
+            {
+                var buffer = new DriftBuffer(2, 1200);
+                var block = new float[960];
+                using (var stream = new CaptureStream("SquadTunes check", 2, buffer, delegate(EventWaitHandle ready)
+                {
+                    IMMDevice device;
+                    Marshal.ThrowExceptionForHR(Wasapi.CreateEnumerator().GetDevice(RealMicrophone(""), out device));
+                    return Wasapi.OpenDevice(device, 2, ready);
+                }))
+                {
+                    stream.Start();
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    // By the clock, so that it also ends when the microphone gives nothing.
+                    for (int at = 0; at < to.Length && tape == to && !stopping; )
+                    {
+                        if (clock.ElapsedMilliseconds * 96 < at + block.Length) { Thread.Sleep(2); continue; }
+                        buffer.Read(block, 480);
+                        int n = Math.Min(block.Length, to.Length - at);
+                        Array.Copy(block, 0, to, at, n);
+                        at += n;
+                        if (tape == to) tapeEnd = at;
+                    }
+                }
+            }) { IsBackground = true, Name = "SquadTunes check" };
+            t.SetApartmentState(ApartmentState.MTA);
+            t.Start();
+        }
         public float[] TakeTape()
         {
             var t = tape;

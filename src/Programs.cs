@@ -185,7 +185,7 @@ namespace SquadTunes
     {
         public int Pid;
         public bool Active, OnCable;
-        public string Id;
+        public string Id, Device;
         public ISimpleAudioVolume Volume;
     }
 
@@ -224,6 +224,8 @@ namespace SquadTunes
                     devices.Item(d, out device);
                     object manager;
                     device.Activate(ref iid, 23, IntPtr.Zero, out manager);
+                    string id;
+                    device.GetId(out id);
                     bool cable = flow == Wasapi.Capture && Engine.IsCable(Wasapi.FriendlyName(device));
                     IAudioSessionEnumerator sessions;
                     ((IAudioSessionManager2)manager).GetSessionEnumerator(out sessions);
@@ -236,7 +238,7 @@ namespace SquadTunes
                         var c = (IAudioSessionControl2)o;
                         uint pid;
                         if (c.IsSystemSoundsSession() == 0 || c.GetProcessId(out pid) < 0 || pid == 0) continue;
-                        var info = new SessionInfo { Pid = (int)pid, OnCable = cable, Volume = (ISimpleAudioVolume)o };
+                        var info = new SessionInfo { Pid = (int)pid, OnCable = cable, Device = id, Volume = (ISimpleAudioVolume)o };
                         int state;
                         c.GetState(out state);
                         info.Active = state == 1;
