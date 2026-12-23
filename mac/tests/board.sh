@@ -15,7 +15,7 @@ with wave.open(sys.argv[1], "wb") as w:
 P
 afconvert -f m4af -d aac "$T/beep.wav" "$T/beep.m4a"
 cp $W "$T/player"; $W usual "BlackHole 16ch" "BlackHole 64ch"
-$W tone "BlackHole 16ch" 700 0.1 120 & "$T/player" tone "BlackHole 64ch" 1000 0.2 120 &
+$W tone "BlackHole 16ch" 700 0.1 200 & "$T/player" tone "BlackHole 64ch" 1000 0.2 200 &
 start en; alive "with the phone remote on"
 open -a "$PWD/$APP" "$T/beep.m4a"; sleep 3; alive "after a music file" "$T/beep.m4a"; picture editor; P1=$(press Save); sleep 1
 check "a music file gets onto the board" "$(grep -q '"name":"beep"' "$KEPT" && echo 1 || echo 0)" "$(cut -c1-120 "$KEPT")"

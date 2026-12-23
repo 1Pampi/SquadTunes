@@ -260,18 +260,22 @@ struct Editor: View {
         .environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight).preferredColorScheme(.dark)
     }
 
+    /// An ordinary picture and not a Canvas: that one needs a graphics card, and closes the app on a Mac without one.
+    private var drawing: CGImage? {
+        let bars = draft.bars, wide = 900, high = 180.0
+        guard !bars.isEmpty, let g = CGContext(data: nil, width: wide, height: Int(high), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let step = Double(wide) / Double(bars.count), live = NSColor(Color.live).cgColor, rest = NSColor(Color(0x4a5057)).cgColor
+        for (i, b) in bars.enumerated() {
+            let second = Double(i) / Double(bars.count) * draft.long, h = max(4, Double(b) * high * 0.9)
+            g.setFillColor(second >= draft.from && second <= draft.to ? live : rest)
+            g.fill(CGRect(x: Double(i) * step, y: (high - h) / 2, width: max(1, step - 1), height: h))
+        }
+        return g.makeImage()
+    }
+
     private var wave: some View {
         GeometryReader { box in
-            Canvas { g, size in
-                let high = Double(size.height), w = Double(size.width) / Double(max(1, draft.bars.count))
-                for (i, b) in draft.bars.enumerated() {
-                    let t: Double = Double(i) / Double(draft.bars.count) * draft.long
-                    let h: Double = max(2, Double(b) * high * 0.9)
-                    let bar = CGRect(x: Double(i) * w, y: (high - h) / 2, width: max(1, w - 0.5), height: h)
-                    let shade: Color = t >= draft.from && t <= draft.to ? Color.live : Color(0x4a5057)
-                    g.fill(Path(bar), with: .color(shade))
-                }
-            }
+            ZStack { if let i = drawing { Image(decorative: i, scale: 2).resizable() } }.frame(width: box.size.width, height: box.size.height)
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 0).onChanged { d in
                 guard ready else { return }
