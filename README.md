@@ -12,7 +12,7 @@
 
 יש לך לינוקס? [גרסת הניסיון ללינוקס](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes-linux.tar.gz), ו[ההסבר שלה](linux/README.md).
 
-יש לך מק? [גרסת הניסיון למק](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-1/SquadTunes-mac.zip), ו[ההסבר שלה](mac/README.md). כדאי לקרוא אותו קודם, כי במק צריך להתקין גם מיקרופון וירטואלי.
+יש לך מק? [גרסת הניסיון למק](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-2/SquadTunes-mac.zip), ו[ההסבר שלה](mac/README.md). כדאי לקרוא אותו קודם, כי במק צריך להתקין גם מיקרופון וירטואלי.
 
 ## התקנה
 
@@ -90,7 +90,7 @@ Share the sound of one program with your friends through any voice chat, on the 
 
 On Linux with PipeWire, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes-linux.tar.gz) and read [its instructions](linux/README.md#squadtunes-for-linux).
 
-On a Mac, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-1/SquadTunes-mac.zip) and read [its instructions](mac/README.md#squadtunes-for-mac) first: it needs a virtual microphone.
+On a Mac, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-2/SquadTunes-mac.zip) and read [its instructions](mac/README.md#squadtunes-for-mac) first: it needs a virtual microphone.
 
 The sound board plays short clips to your friends at the press of a key. Keep the last 30 seconds of what you shared, or cut a clip of up to a minute out of a song or a video, with a picture and a key of its own. Clips stay on your computer.
 
