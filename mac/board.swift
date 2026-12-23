@@ -72,11 +72,14 @@ struct Saved: Codable, Identifiable, Equatable { var id, name: String; var pictu
         save()
     }
 
-    static func wave(_ samples: [Float]) -> Data {
+    /// What I hear. Both sides, because one channel is not heard on a device with many.
+    static func player(_ samples: [Float]) -> AVAudioPlayer? { try? AVAudioPlayer(data: wave(samples.flatMap { [$0, $0] }, 2)) }
+
+    static func wave(_ samples: [Float], _ sides: Int = 1) -> Data {
         var d = Data()
         func number(_ v: Int, _ bytes: Int) { for b in 0..<bytes { d.append(UInt8(truncatingIfNeeded: v >> (8 * b))) } }
         d.append(contentsOf: Array("RIFF".utf8)); number(36 + samples.count * 2, 4); d.append(contentsOf: Array("WAVEfmt ".utf8))
-        number(16, 4); number(1, 2); number(1, 2); number(RATE, 4); number(RATE * 2, 4); number(2, 2); number(16, 2)
+        number(16, 4); number(1, 2); number(sides, 2); number(RATE, 4); number(RATE * 2 * sides, 4); number(2 * sides, 2); number(16, 2)
         d.append(contentsOf: Array("data".utf8)); number(samples.count * 2, 4)
         let whole = samples.map { Int16(max(-32767, min(32767, ($0 * 32767).rounded()))).littleEndian }
         whole.withUnsafeBytes { d.append(contentsOf: $0) }
@@ -192,7 +195,7 @@ enum Reader {
 
     func listen() {
         if playing { return quiet() }
-        player = try? AVAudioPlayer(data: Board.wave(finished()))
+        player = Board.player(finished())
         player?.play()
         playing = true
         done = Timer.scheduledTimer(withTimeInterval: (player?.duration ?? 0) + 0.1, repeats: false) { _ in MainActor.assumeIsolated { self.quiet() } }

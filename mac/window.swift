@@ -72,12 +72,10 @@ extension Color {
         if sounds[id] != nil { return finish(id) }
         guard let c = board.find(id), let data = try? Data(contentsOf: board.sound(id)), data.count > 44 else { return }
         var place: Int?, player: AVAudioPlayer?
-        if clipWho != 2, let e = engine {
-            let samples = data.dropFirst(44).withUnsafeBytes { raw in (0..<raw.count / 2).map { Float(Int16(littleEndian: raw.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self))) / 32768 } }
-            place = e.play(samples, Float(clipVolume))
-        }
+        let samples = data.dropFirst(44).withUnsafeBytes { raw in (0..<raw.count / 2).map { Float(Int16(littleEndian: raw.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self))) / 32768 } }
+        if clipWho != 2, let e = engine { place = e.play(samples, Float(clipVolume)) }
         if clipWho != 1 {
-            player = try? AVAudioPlayer(data: data)
+            player = Board.player(samples)
             player?.volume = Float(clipVolume)
             player?.play()
         }
