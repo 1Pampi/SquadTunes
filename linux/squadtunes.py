@@ -110,15 +110,17 @@ def read_graph():
 def start_middle(volume):
     """One stream in, one stream out: gives friends a volume of their own.
 
+    One channel, so that every voice program gets the same loudness. Left and right
+    are added up on the way in, and halved here.
+
     The kernel stops it when this program dies in any way, and its links go with it.
     """
     def props(name):
         return json.dumps({"node.name": name, "node.description": "SquadTunes", "application.name": "SquadTunes",
                            "node.autoconnect": False, "node.dont-reconnect": True, "state.restore-props": False})
-    return subprocess.Popen(["setpriv", "--pdeathsig", "TERM", "pw-loopback", "--channels", "2",
-                             "--channel-map", "[ FL FR ]", "--latency", "20",
+    return subprocess.Popen(["setpriv", "--pdeathsig", "TERM", "pw-loopback", "-c", "1", "-m", "[ MONO ]", "-l", "20",
                              "--capture-props", props(IN),
-                             "--playback-props", props(OUT)[:-1] + ', "channelmix.volume": %.3f}' % volume])
+                             "--playback-props", props(OUT)[:-1] + ', "channelmix.volume": %.3f}' % (volume / 2)])
 
 
 def apply(graph, wanted):

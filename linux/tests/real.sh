@@ -15,7 +15,7 @@ near() { awk -v a="$1" -v b="$2" 'BEGIN{print (b > 0 && a / b > 0.9 && a / b < 1
 trap 'kill $(jobs -p) 2>/dev/null; wait 2>/dev/null; rm -rf "$T"' EXIT
 
 pipewire > "$T/pw.log" 2>&1 & sleep 1; wireplumber > "$T/wp.log" 2>&1 & sleep 2
-pw-cli --version | head -2
+pw-cli --version | tail -1
 pw-loopback --capture-props '{ "media.class": "Audio/Sink", "node.name": "speaker" }' --playback-props '{ "node.name": "speaker-end", "node.autoconnect": false }' &
 pw-loopback --capture-props '{ "node.name": "voice-in", "node.autoconnect": false }' --playback-props '{ "media.class": "Audio/Source", "node.name": "microphone", "audio.position": [ MONO ] }' &
 sox -n -r 48000 -c 2 "$T/voice.wav" synth 90 sine 700 vol 0.1; sox -n -r 48000 -c 2 "$T/music.wav" synth 90 sine 1000 vol 0.2
@@ -37,6 +37,8 @@ GM=$(level "$T/game.wav" 2.5 2 1000); GV=$(level "$T/game.wav" 2.5 2 700)
 LAST=$(soxi -D "$T/discord.wav" | awk '{print $1 - 1.5}'); M2=$(level "$T/discord.wav" "$LAST" 1 1000); V2=$(level "$T/discord.wav" "$LAST" 1 700)
 check "before: only the voice" "$(($(over "$V0" 0.03) * $(over 0.001 "$M0")))" "voice $V0 music $M0"
 check "sharing: the music arrives" "$(over "$M1" 0.03)" "$M1"
+# 0.2 loud, at half volume: 0.1, which is 0.0707 as RMS
+check "sharing: at the chosen volume, the same for both" "$(($(near "$M1" 0.0707) * $(near "$GM" 0.0707)))" "$M1 $GM"
 check "sharing: the voice is unchanged" "$(near "$V1" "$V0")" "$V0 $V1"
 check "a game that opens later hears both" "$(($(over "$GM" 0.03) * $(over "$GV" 0.03)))" "music $GM voice $GV"
 check "killed: the music is gone, the voice stays" "$(($(over 0.001 "$M2") * $(near "$V2" "$V0")))" "music $M2 voice $V2"
