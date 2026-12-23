@@ -8,12 +8,18 @@ level() { $W level "$T/$1.raw" "$(echo "$2 - $T0" | bc)" 1.5 "$3"; }
 events() { osascript -e 'tell application "System Events" to tell process "SquadTunes"' "$@" -e 'end tell' 2>&1; }
 texts() { $W texts "$(pgrep -x SquadTunes | head -1)"; }
 press() { $W press "$(pgrep -x SquadTunes | head -1)" "$1"; }
-crashes() { python3 tests/crash.py; }
+# Is it still open? If not: why. The second try is without the system in between, and says its last words.
+alive() {
+  pgrep -x SquadTunes > /dev/null && { echo "PASS still open: $1"; return; }
+  echo "FAIL still open: $1"; FAILED=1; python3 tests/crash.py
+  $APP/Contents/MacOS/SquadTunes -language en > "$T/words.txt" 2>&1 & sleep 5
+  pgrep -x SquadTunes > /dev/null && echo "error? opened directly it stays open"; tail -5 "$T/words.txt" | cut -c1-280 | sed 's/^/error? says: /'
+}
 picture() {
   set -- "$1" $(events -e 'set p to position of window 1' -e 'set s to size of window 1' -e 'return ((item 1 of p) as text) & " " & (item 2 of p) & " " & (item 1 of s) & " " & (item 2 of s)')
   sudo killall UserNotificationCenter 2> /dev/null; sleep 0.5 # a question of the system must not hide the window
   screencapture -x -R "$2,$3,$4,$5" "$T/$1.png"
-  for q in 70 50 35 25 15; do sips -Z 900 -s format jpeg -s formatOptions $q "$T/$1.png" --out "build/$1.jpg" > /dev/null; [ "$(stat -f %z "build/$1.jpg")" -lt 28000 ] && break; done
+  for q in "900 70" "900 50" "900 35" "800 35" "700 35" "600 35"; do sips -Z ${q% *} -s format jpeg -s formatOptions ${q#* } "$T/$1.png" --out "build/$1.jpg" > /dev/null; [ "$(stat -f %z "build/$1.jpg")" -lt 28000 ] && break; done
   echo "picture $1: window $2 $3 $4 $5, $(stat -f %z "build/$1.jpg") bytes"
 }
 start() { open -n $APP --args -language "$1"; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; [ "$(events -e 'return count of windows')" = 1 ] && break; done; sleep 1; }
