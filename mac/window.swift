@@ -230,9 +230,19 @@ struct Card<Content: View>: View {
 
 struct Key: ButtonStyle {
     var fill = Color.raised, ink = Color.bright, height = 40.0, font = Font.system(size: 14, weight: .semibold)
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(font).foregroundStyle(ink).frame(maxWidth: .infinity, minHeight: height).background(fill, in: .rect(cornerRadius: 12))
-            .opacity(configuration.isPressed ? 0.7 : 1).contentShape(.rect)
+    func makeBody(configuration: Configuration) -> some View { Face(style: self, configuration: configuration) }
+
+    /// Lighter under the mouse, pale when there is nothing to press, and long words never touch the edges.
+    private struct Face: View {
+        let style: Key, configuration: Configuration
+        @Environment(\.isEnabled) private var enabled
+        @State private var over = false
+        var body: some View {
+            configuration.label.font(style.font).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 8).foregroundStyle(style.ink)
+                .frame(maxWidth: .infinity, minHeight: style.height).background(style.fill, in: .rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(over && enabled ? 0.07 : 0)).allowsHitTesting(false))
+                .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.7 : 1).contentShape(.rect).onHover { over = $0 }
+        }
     }
 }
 
@@ -247,7 +257,12 @@ struct Main: View {
                     Spacer()
                     if model.need == .nothing { Button(say("שלט מהטלפון", "Phone remote")) { model.phoneOpen = true }.buttonStyle(Key(height: 34)).frame(width: 130) }
                 }
-                if model.need == .nothing { Text(model.status).foregroundStyle(model.good ? Color.good : .dim).font(.system(size: 15)).accessibilityIdentifier("status") }
+                if model.need == .nothing {
+                    HStack(spacing: 7) {
+                        Circle().fill(model.good ? Color.good : model.sharing ? Color.live : Color.raised).frame(width: 9, height: 9).accessibilityHidden(true)
+                        Text(model.status).foregroundStyle(model.good ? Color.good : .dim).font(.system(size: 15)).accessibilityIdentifier("status")
+                    }
+                }
             }
             switch model.need {
             case .blackhole: missing
