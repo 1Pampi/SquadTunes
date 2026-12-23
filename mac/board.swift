@@ -246,7 +246,7 @@ struct Editor: View {
             }
             if !draft.note.isEmpty { Text(draft.note).foregroundStyle(Color.dim) }
             HStack(spacing: 8) {
-                Button(say("שמור", "Save")) { model.keep(draft) }.buttonStyle(Key(fill: .live, ink: .ink)).disabled(!ready)
+                Button(say("שמור", "Save")) { model.keep(draft) }.buttonStyle(Key(fill: .live, ink: .ink)).disabled(!ready).opacity(ready ? 1 : 0.5)
                 Button(say("ביטול", "Cancel")) { model.closeEditor() }.buttonStyle(Key())
             }
             if !draft.id.isEmpty {
@@ -311,7 +311,7 @@ struct Face: View {
     let image: NSImage?, name: String
     var body: some View {
         Color(0x3a4e60).overlay {
-            if let i = image { Image(nsImage: i).resizable().scaledToFill() } else { Text(verbatim: name.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } ?? "♪").font(.system(size: 26, weight: .bold)) }
+            if let i = image { Image(nsImage: i).resizable().scaledToFill() } else { Text(verbatim: name.trimmingCharacters(in: .whitespaces).first.map(String.init) ?? "♪").font(.system(size: 26, weight: .bold)) }
         }.clipped()
     }
 }
@@ -319,27 +319,25 @@ struct Face: View {
 struct BoardCard: View {
     @ObservedObject var model: Model
     @ObservedObject var board: Board
-    @State private var dropping = false
 
     var body: some View {
         Card {
             Text(say("לוח צלילים", "Sound board")).font(.headline)
-            if board.list.isEmpty { Text(say("גרור לכאן שיר או סרטון, או שמור את 30 השניות האחרונות ששידרת.", "Drag a song or a video here, or keep the last 30 seconds that you shared.")).foregroundStyle(Color.dim) }
+            if board.list.isEmpty { Text(say("הוסף שיר או סרטון, או שמור את 30 השניות האחרונות ששידרת.", "Add a song or a video, or keep the last 30 seconds that you shared.")).foregroundStyle(Color.dim) }
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) { ForEach(board.list) { tile($0) } }
             }.frame(height: min(290, Double((board.list.count + 2) / 3) * 104))
             HStack(spacing: 8) {
                 Button(say("להוסיף קובץ", "Add a file")) { if let u = choose([.audio, .movie]) { model.edit(file: u) } }.buttonStyle(Key())
                 Button(say("לשמור 30 שניות", "Keep 30 seconds")) { model.keepLast() }.buttonStyle(Key())
-                Button(say("עצור הכול", "Stop all")) { model.stopClips() }.buttonStyle(Key()).disabled(model.playing.isEmpty)
+                Button(say("עצור הכול", "Stop all")) { model.stopClips() }.buttonStyle(Key())
             }
             if !model.boardNote.isEmpty { Text(model.boardNote).foregroundStyle(Color.dim).font(.footnote) }
             HStack(spacing: 6) { who(0, say("כולם", "Everyone")); who(1, say("רק החברים", "Friends only")); who(2, say("רק אני", "Only me")) }
             HStack { Text(say("עוצמת הקטעים", "Clip volume")); Spacer(); Text(verbatim: "\(Int((model.clipVolume * 100).rounded()))%").foregroundStyle(Color.dim).monospacedDigit() }
             Slider(value: $model.clipVolume, in: 0...1).tint(.live).accessibilityLabel(say("עוצמת הקטעים", "Clip volume"))
         }
-        .dropDestination(for: URL.self) { urls, _ in if let u = urls.first(where: \.isFileURL) { model.edit(file: u) }; return !urls.isEmpty } isTargeted: { dropping = $0 }
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(dropping ? Color.live : .clear, lineWidth: 2).allowsHitTesting(false))
+        .dropDestination(for: URL.self) { urls, _ in if let u = urls.first(where: \.isFileURL) { model.edit(file: u) }; return !urls.isEmpty }
     }
 
     private func who(_ n: Int, _ title: String) -> some View {
