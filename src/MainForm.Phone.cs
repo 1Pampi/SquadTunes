@@ -127,6 +127,10 @@ namespace SquadTunes
                 case "program":
                     foreach (ProgramInfo p in programs.Items) if (p.Exe == value) { programs.Switched(p); programs.Invalidate(); break; }
                     break;
+                case "clip": { var c = clips.Items.Find(delegate(Clip x) { return x.Id == value; }); if (c != null) PlayClip(c); break; }
+                case "clipstop": StopClips(); break;
+                case "clipsave": KeepLast(false); break;
+                case "picture": return PictureForPhone(value);
                 default: return null;
             }
             if ((DateTime.Now - listed).TotalSeconds > 4) RefreshPrograms();
@@ -141,7 +145,8 @@ namespace SquadTunes
                 b.Append(i == 0 ? "" : ",").Append("{\"exe\":").Append(RemoteServer.Quote(p.Exe)).Append(",\"name\":").Append(RemoteServer.Quote(p.Name))
                     .Append(",\"playing\":").Append(p.Playing ? "true" : "false").Append(",\"on\":").Append(Settings.Has(settings.Program, p.Exe) ? "true" : "false").Append('}');
             }
-            return b.Append("]}").ToString();
+            b.Append(']'); ClipsForPhone(b);
+            return b.Append('}').ToString();
         }
     }
 

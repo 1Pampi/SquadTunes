@@ -92,14 +92,15 @@ namespace SquadTunes
         static float Coef(float seconds) { return 1f - (float)Math.Exp(-1f / (seconds * Rate)); }
         static readonly float Smooth = Coef(0.02f), DuckDown = Coef(0.04f), DuckUp = Coef(0.3f), Release = Coef(0.2f);
 
-        public void Process(float[] app, float[] voice, float[] output, int frames)
+        // clip: a sound of the user's board, or null. It is not changed by the music volume, and the music steps back for it.
+        public void Process(float[] app, float[] voice, float[] output, int frames, float[] clip = null)
         {
             double sum = 0;
             for (int i = 0; i < frames; i++) { voice[i] = Clean(voice[i]); sum += voice[i] * voice[i]; }
             DetectSpeech((float)Math.Sqrt(sum / Math.Max(1, frames)), frames);
 
             float musicTarget = MusicOn ? MusicGain : 0f, micTarget = MicOn ? MicGain : 0f;
-            bool lower = Duck && MicOn && Speaking;
+            bool lower = clip != null || (Duck && MicOn && Speaking);
             float duckTarget = lower ? DuckGain : 1f, duckCoef = lower ? DuckDown : DuckUp;
             float musicPeak = 0, micPeak = 0;
 
@@ -111,6 +112,7 @@ namespace SquadTunes
 
                 float g = music * duck;
                 float l = Clean(app[2 * i]) * g, r = Clean(app[2 * i + 1]) * g;
+                if (clip != null) { l += clip[2 * i]; r += clip[2 * i + 1]; }
                 float limit = Limit(ref musicEnv, Math.Max(Math.Abs(l), Math.Abs(r)), MusicCeiling);
                 l *= limit; r *= limit;
                 musicPeak = Math.Max(musicPeak, Math.Max(Math.Abs(l), Math.Abs(r)));

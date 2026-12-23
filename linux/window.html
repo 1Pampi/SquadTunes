@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#121417">
+<title>SquadTunes</title>
+<style>
+:root { --back: #121417; --panel: #1c1f23; --line: #282c31; --raised: #32373d; --text: #f1efea; --dim: #a0a5a8; --live: #ff6b4a; --ink: #1c0e0a; --good: #4ede8c; color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--back); color: var(--text); font: 17px/1.4 system-ui, sans-serif; }
+main { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 14px; }
+main > div { display: grid; gap: 14px; align-content: start; min-width: 0; }
+header { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; }
+h1 { font-size: 22px; margin: 0; } h2 { font-size: 17px; margin: 0 0 6px; }
+#status { color: var(--dim); min-height: 24px; grid-column: 1 / -1; overflow-wrap: anywhere; } #status.on { color: var(--good); }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-width: 0; }
+button { font: inherit; color: inherit; border: 0; border-radius: 12px; background: none; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+:is(button, input, summary, .file):focus-visible, .file:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
+.key, .file { background: var(--raised); min-height: 48px; font-size: 15px; padding: 0 14px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; }
+.file { position: relative; } .file input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.main, #live { background: var(--live); color: var(--ink); font-weight: 700; }
+#live { font-size: 21px; min-height: 72px; width: 100%; } #live.on { background: var(--raised); color: var(--text); }
+.pick { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.pick button { min-height: 44px; color: var(--dim); font-weight: 600; font-size: 15px; } .pick button[aria-pressed=true] { background: var(--text); color: var(--back); }
+#who { padding: 6px; } #who button { min-height: 48px; font-size: 17px; }
+.slide { display: flex; justify-content: space-between; } output { color: var(--dim); }
+input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: var(--live); }
+input[type=text] { width: 100%; min-height: 48px; border-radius: 12px; border: 1px solid var(--raised); background: var(--back); color: inherit; font: inherit; padding: 0 12px; }
+.list { display: grid; gap: 4px; } .list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 10px; text-align: start; }
+.list button[aria-checked=true] { background: var(--raised); } .list span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .list small { color: var(--good); font-size: 14px; }
+.hint { color: var(--dim); font-size: 14px; margin: 0; } .hint:empty { display: none; }
+i { width: 46px; height: 26px; border-radius: 13px; background: var(--line); position: relative; flex: none; } [aria-checked=false] i { background: var(--raised); } [aria-checked=true] i { background: var(--live); }
+i::after { content: ""; position: absolute; top: 4px; inset-inline-start: 4px; width: 18px; height: 18px; border-radius: 9px; background: var(--dim); } [aria-checked=true] i::after { inset-inline-start: 24px; background: var(--ink); }
+#clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; } #clips:empty { display: none; }
+.tile { position: relative; min-width: 0; }
+.tile > button:first-child { padding: 0; overflow: hidden; background: var(--raised); width: 100%; border: 2px solid transparent; display: block; } .tile > button[aria-pressed=true] { border-color: var(--live); }
+.tile b { display: grid; place-items: center; aspect-ratio: 16 / 9; font-size: 26px; background: #3a4e60 center / cover; } .tile span { display: block; padding: 8px 6px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edit { position: absolute; top: 6px; inset-inline-end: 6px; width: 32px; height: 32px; border-radius: 9px; background: #121417cc; font-size: 15px; } .phone .edit { display: none; }
+.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }
+dialog { background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 16px; padding: 18px; width: min(620px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; }
+dialog::backdrop { background: #000a; } dialog > * + * { margin-top: 14px; }
+#wave { width: 100%; height: 110px; display: block; background: var(--back); border-radius: 12px; touch-action: none; cursor: ew-resize; }
+#face { display: grid; grid-template-columns: 160px 1fr; gap: 12px; align-items: start; } #faceNow { aspect-ratio: 16 / 9; border-radius: 12px; background: #3a4e60 center / cover; display: grid; place-items: center; font-size: 28px; }
+#movie { width: 100%; max-height: 260px; border-radius: 12px; background: #000; }
+#code { width: 210px; height: 210px; display: block; margin: 0 auto; border-radius: 12px; }
+code { display: block; direction: ltr; text-align: left; background: var(--back); border-radius: 8px; padding: 8px 10px; font-size: 14px; overflow-wrap: anywhere; margin-top: 6px; user-select: all; }
+@media (min-width: 820px) { .pc main { max-width: 980px; grid-template-columns: 1fr 1fr; } .pc header, .pc #live { grid-column: 1 / -1; } }
+@media (max-width: 480px) { #face { grid-template-columns: 1fr; } .phone #clips { grid-template-columns: repeat(3, 1fr); } }
+.off main > :not(header) { opacity: .4; pointer-events: none; }
+</style>
+</head>
+<body class="off phone">
+<main>
+<header><h1>SquadTunes</h1><button id="more" class="key" hidden></button><div id="status" role="status"></div></header>
+<button id="live"></button>
+<div>
+<section id="who" class="pick"><button id="everyone"></button><button id="friends"></button></section>
+<section>
+<label class="slide" for="mine"><span id="mineText"></span><output id="mineValue"></output></label><input id="mine" type="range" min="5" max="100">
+<label class="slide" for="theirs"><span id="theirsText"></span><output id="theirsValue"></output></label><input id="theirs" type="range" min="0" max="100">
+</section>
+<section><h2 id="what"></h2><div id="programs" class="list"></div><p class="hint" id="noPrograms"></p></section>
+<section class="forPc"><h2 id="where"></h2><div id="targets" class="list"></div><p class="hint" id="noTargets"></p></section>
+</div>
+<div>
+<section><h2 id="board"></h2><div id="clips"></div><p class="hint" id="noClips"></p>
+<div class="keys"><label class="file forPc"><span id="add"></span><input id="addFile" type="file" accept="audio/*,video/*,.mkv,.flac,.opus"></label><button class="key" id="clipsave"></button><button class="key" id="clipstop"></button></div>
+<div class="forPc" style="margin-top:14px"><div class="pick" id="clipwho"><button data-v="0"></button><button data-v="1"></button><button data-v="2"></button></div>
+<label class="slide" for="clipVolume" style="margin-top:10px"><span id="clipVolumeText"></span><output id="clipVolumeValue"></output></label><input id="clipVolume" type="range" min="0" max="100"></div>
+</section>
+</div>
+</main>
+
+<dialog id="editor" aria-labelledby="editorTitle">
+<h2 id="editorTitle"></h2>
+<input id="name" type="text" maxlength="40">
+<div><canvas id="wave" role="img"></canvas><p class="hint" id="times"></p>
+<label class="hint" for="from" id="fromText"></label><input id="from" dir="ltr" type="range" step="0.01" min="0"><label class="hint" for="to" id="toText"></label><input id="to" dir="ltr" type="range" step="0.01" min="0"></div>
+<div class="keys"><button class="key" id="listen"></button></div>
+<video id="movie" controls muted playsinline hidden></video>
+<div id="face"><div id="faceNow"></div><div class="keys" style="margin:0"><label class="file"><span id="pictureText"></span><input id="pictureFile" type="file" accept="image/*"></label><button class="key" id="frame" hidden></button><button class="key" id="noPicture"></button></div></div>
+<p class="hint" id="editorNote" role="status"></p>
+<div class="keys"><button class="key main" id="save"></button><button class="key" id="cancel"></button></div>
+<div class="keys" id="manage"><button class="key" id="before"></button><button class="key" id="after"></button><button class="key" id="remove"></button></div>
+</dialog>
+
+<dialog id="options" aria-labelledby="optionsTitle">
+<h2 id="optionsTitle"></h2>
+<div class="list"><button id="keep" role="switch"><span></span><i></i></button><button id="remote" role="switch"><span></span><i></i></button></div>
+<canvas id="code" role="img" hidden></canvas>
+<p class="hint" id="remoteNote"></p>
+<button class="key" id="newkey" hidden></button>
+<div class="pick" id="language"><button data-v="0">עברית</button><button data-v="1">English</button></div>
+<details><summary id="keysTitle"></summary><p class="hint" id="keysNote"></p><code id="keysList"></code></details>
+<div class="keys"><button class="key main" id="close"></button><button class="key" id="quit"></button></div>
+</dialog>
+
+<script>
+"use strict";
+const he = { start: "התחל שידור", stop: "עצור שידור", everyone: "כולם שומעים", friends: "רק החברים", mine: "עוצמה אצלי", theirs: "עוצמה אצל החברים", what: "מה החברים ישמעו?", playing: "מנגן", board: "לוח צלילים",
+  clipsave: "לשמור 30 שניות", clipstop: "עצור הכול", lost: "אין חיבור למחשב. בדוק ש־SquadTunes פתוחה ושהטלפון באותה רשת.", closed: "SquadTunes נסגרה. פתח אותה שוב מהתפריט.", scan: "סרוק שוב את הקוד שבהגדרות של SquadTunes.",
+  s_choose: "בחר למטה מה החברים ישמעו", s_off: "מוכן לשידור", s_noone: "מחכה לדיסקורד או למשחק עם מיקרופון פתוח", s_silent: "מחובר. עכשיו תנגן משהו", s_sending: "שומעים אותך ב־", s_nosound: "מערכת השמע לא עונה. מנסה שוב...",
+  where: "איפה ישמעו?", noPrograms: "נגן משהו, והתוכנה תופיע כאן.", noTargets: "היכנס לשיחה בדיסקורד או במשחק, והם יופיעו כאן.", noClips: "הוסף שיר או סרטון, או שמור את 30 השניות האחרונות.", add: "להוסיף קובץ", who0: "כולם", who1: "רק החברים", who2: "רק אני", clipVolume: "עוצמת הקטעים",
+  more: "הגדרות", close: "סגור", quit: "לצאת מ־SquadTunes", keep: "לזכור את 30 השניות האחרונות", remote: "שלט מהטלפון", newkey: "קוד חדש, וניתוק כל הטלפונים", code: "קוד לסריקה בטלפון",
+  remoteNote: "סרוק עם מצלמת הטלפון. הטלפון צריך להיות באותו אינטרנט ביתי. הקוד סודי: מי שסרק אותו יכול לשלוט ב־SquadTunes.", r_network: "המחשב לא מחובר לרשת ביתית.", r_port: "השלט לא נפתח. ייתכן שתוכנה אחרת תופסת את המקום שלו.",
+  keysTitle: "מקשי קיצור", keysNote: "בהגדרות המקלדת של המחשב הוסף קיצור מותאם אישית, והדבק אחת מהפקודות: שידור, קטע לפי מספר או שם, עצירה, שמירת 30 שניות.",
+  editor: "עריכת קטע", name: "שם הקטע", from: "התחלה", to: "סוף", listen: "להשמיע לי", quiet: "עצור", picture: "תמונה מקובץ", frame: "תמונה מהרגע הזה", noPicture: "בלי תמונה", save: "שמור", cancel: "ביטול", before: "הזז אחורה", after: "הזז קדימה", remove: "מחק", sure: "ללחוץ שוב כדי למחוק", edit: "עריכה של ",
+  reading: "קורא את הקובץ...", unread: "אי אפשר לקרוא את הקובץ הזה. נסה קובץ אחר.", long: "הקובץ ארוך מדי. אפשר עד 20 דקות.", nothing: "עוד לא נוגן כלום לשמור.", failed: "השמירה לא הצליחה. ייתכן שהלוח מלא (60 קטעים).", seconds: "שניות", saving: "שומר..." };
+const en = { start: "Start sharing", stop: "Stop sharing", everyone: "Everyone hears", friends: "Only friends", mine: "Volume for me", theirs: "Volume for friends", what: "What will friends hear?", playing: "Playing", board: "Sound board",
+  clipsave: "Keep 30 seconds", clipstop: "Stop all", lost: "Can't reach the computer. Check that SquadTunes is open and the phone is on the same network.", closed: "SquadTunes was closed. Open it again from the menu.", scan: "Scan the code in SquadTunes' settings again.",
+  s_choose: "Choose below what friends will hear", s_off: "Ready to share", s_noone: "Waiting for Discord or a game with an open microphone", s_silent: "Connected. Now play something", s_sending: "Friends hear you in ", s_nosound: "The sound system does not answer. Trying again...",
+  where: "Where will they hear?", noPrograms: "Play something, and the program appears here.", noTargets: "Join a call in Discord or a game, and it appears here.", noClips: "Add a song or a video, or keep the last 30 seconds.", add: "Add a file", who0: "Everyone", who1: "Only friends", who2: "Only me", clipVolume: "Clip volume",
+  more: "Settings", close: "Close", quit: "Quit SquadTunes", keep: "Remember the last 30 seconds", remote: "Phone remote", newkey: "New code, disconnect all phones", code: "Code to scan with the phone",
+  remoteNote: "Scan with the phone's camera. The phone must be on the same home network. The code is secret: whoever scans it can control SquadTunes.", r_network: "This computer is not in a home network.", r_port: "The remote did not start. Another program may be using its place.",
+  keysTitle: "Shortcut keys", keysNote: "Add a custom shortcut in your system's keyboard settings and paste one of these commands: sharing, a clip by number or name, stop, keep 30 seconds.",
+  editor: "Edit clip", name: "Clip name", from: "Start", to: "End", listen: "Play it to me", quiet: "Stop", picture: "Picture from a file", frame: "Picture from this moment", noPicture: "No picture", save: "Save", cancel: "Cancel", before: "Move back", after: "Move forward", remove: "Delete", sure: "Press again to delete", edit: "Edit ",
+  reading: "Reading the file...", unread: "This file can't be read. Try another one.", long: "The file is too long. Up to 20 minutes.", nothing: "Nothing was played yet.", failed: "It was not saved. The board may be full (60 clips).", seconds: "seconds", saving: "Saving..." };
+const $ = id => document.getElementById(id), RATE = 48000, LONGEST = 60;
+let words = navigator.language.startsWith("he") ? he : en, state = null, held = 0, stopped = false, asking = 0, pc = false;
+try { if (location.hash.length > 1) { localStorage.key1 = location.hash.slice(1); history.replaceState(null, "", "/"); } } catch (e) { }
+let key = ""; try { key = localStorage.key1 || ""; } catch (e) { }
+
+function problem(text) { document.body.classList.add("off"); $("status").className = ""; $("status").textContent = text; }
+const ask = (a, v, n, body, signal) => fetch("/do?a=" + a + "&v=" + encodeURIComponent(v ?? "") + "&n=" + encodeURIComponent(n ?? ""), { method: "POST", headers: { "X-Key": key }, body: body, signal: signal });
+async function act(a, v, n, body) {
+  const mine = ++asking, stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
+  try {
+    const r = await ask(a, v, n, body, stop.signal);
+    if (r.status === 403) { stopped = true; problem(words.scan); return null; }
+    if (!r.ok) return null;
+    const s = await r.json();
+    if (mine === asking) { state = s; draw(); } // an older answer must not undo a newer touch
+    if (a !== "state") { clearTimeout(soon); soon = setTimeout(() => act("state"), 250); }
+    return s;
+  } catch (e) { if (mine === asking) problem(pc ? words.closed : words.lost); return null; }
+  finally { clearTimeout(timer); }
+}
+let soon = 0;
+function rows(box, items, tell, note) {
+  while (box.children.length > items.length) box.lastChild.remove();
+  items.forEach((p, i) => {
+    let b = box.children[i];
+    if (!b) { b = document.createElement("button"); b.setAttribute("role", "switch"); b.append(document.createElement("span"), document.createElement("small"), document.createElement("i")); b.onclick = () => act(tell, b.dataset.exe); box.append(b); }
+    b.dataset.exe = p.exe; b.children[0].textContent = p.name; b.children[1].textContent = note(p); b.setAttribute("aria-checked", p.on);
+  });
+}
+function draw() {
+  words = state.english ? en : he; pc = !!state.pc;
+  document.documentElement.lang = state.english ? "en" : "he"; document.documentElement.dir = state.english ? "ltr" : "rtl";
+  document.body.className = pc ? "pc" : "phone";
+  for (const e of document.querySelectorAll(".forPc")) e.hidden = !pc;
+  $("more").hidden = !pc;
+  const sending = state.status === "sending";
+  $("status").textContent = words["s_" + state.status] + (sending ? state.names.join(", ") : ""); $("status").className = sending ? "on" : "";
+  $("live").textContent = state.live ? words.stop : words.start; $("live").className = state.live ? "on" : ""; $("live").disabled = state.status === "choose";
+  for (const id of ["everyone", "friends"]) { $(id).textContent = words[id]; $(id).setAttribute("aria-pressed", (id === "friends") === state.onlyFriends); }
+  for (const id of ["what", "where", "board", "clipsave", "clipstop", "add", "more", "close", "quit", "newkey", "keysTitle", "keysNote", "listen", "frame", "noPicture", "save", "cancel", "before", "after"]) if (id !== "listen" || !heard) $(id).textContent = words[id];
+  for (const id of ["mine", "theirs", "clipVolume"]) if (id in state) { $(id + "Text").textContent = words[id]; if (Date.now() - held > 1500) { $(id).value = state[id]; $(id + "Value").textContent = state[id] + "%"; } }
+  $("mine").disabled = state.onlyFriends;
+  rows($("programs"), state.programs, "program", p => p.playing ? words.playing : ""); $("noPrograms").textContent = state.programs.length ? "" : words.noPrograms;
+  drawClips(); $("noClips").textContent = state.clips.length || !pc ? "" : words.noClips;
+  if (!pc) return;
+  rows($("targets"), state.targets, "target", () => ""); $("noTargets").textContent = state.targets.length ? "" : words.noTargets;
+  for (const b of $("clipwho").children) { b.textContent = words["who" + b.dataset.v]; b.setAttribute("aria-pressed", +b.dataset.v === state.clipWho); }
+  for (const b of $("language").children) b.setAttribute("aria-pressed", (b.dataset.v === "1") === state.english);
+  for (const id of ["keep", "remote"]) { $(id).children[0].textContent = words[id]; $(id).setAttribute("aria-checked", state[id]); }
+  $("optionsTitle").textContent = words.more; $("editorTitle").textContent = words.editor; $("name").placeholder = words.name; $("name").setAttribute("aria-label", words.name);
+  $("pictureText").textContent = words.picture; $("code").setAttribute("aria-label", words.code); $("code").hidden = $("newkey").hidden = !state.code.length;
+  $("remoteNote").textContent = !state.remote ? "" : state.remoteProblem ? words["r_" + state.remoteProblem] : words.remoteNote;
+  const c = "\"" + state.command + "\"";
+  $("keysList").innerText = [c + " --toggle", c + " --clip 1", c + " --stop", c + " --keep"].join("\n");
+  drawCode(state.code);
+}
+function drawCode(rows) {
+  if (!rows.length) return;
+  const c = $("code"), n = rows.length + 8, g = c.getContext("2d");
+  c.width = c.height = n * 6; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#000";
+  rows.forEach((r, y) => [...r].forEach((d, x) => { if (d === "1") g.fillRect((x + 4) * 6, (y + 4) * 6, 6, 6); }));
+}
+const faces = {}; // pictures already asked for, by clip and version
+const letter = name => [...name.trim()][0] || "♪";
+function drawClips() {
+  const box = $("clips");
+  while (box.children.length > state.clips.length) box.lastChild.remove();
+  state.clips.forEach((c, i) => {
+    let t = box.children[i];
+    if (!t) {
+      t = document.createElement("div"); t.className = "tile";
+      const b = document.createElement("button"), e = document.createElement("button");
+      b.append(document.createElement("b"), document.createElement("span")); b.onclick = () => act("clip", t.dataset.id);
+      e.className = "edit"; e.textContent = "✎"; e.onclick = () => editSaved(t.dataset.id); t.append(b, e); box.append(t);
+    }
+    const face = c.picture ? c.id + "." + c.picture : "", b = t.children[0], url = faces[face];
+    t.dataset.id = c.id; b.children[1].textContent = c.name; b.setAttribute("aria-pressed", c.playing); t.children[1].setAttribute("aria-label", words.edit + c.name);
+    if (face && !(face in faces)) { faces[face] = ""; loadFace(face, c.id); }
+    b.children[0].style.backgroundImage = url ? "url(" + url + ")" : ""; b.children[0].textContent = url ? "" : letter(c.name);
+  });
+}
+async function loadFace(face, id) {
+  try { faces[face] = (await (await ask("picture", id)).json()).picture || ""; drawClips(); } catch (e) { delete faces[face]; }
+}
+
+// The editor. The browser itself reads every kind of sound and video it can play.
+let draft = null, heard = null, sound = null;
+function audio() { return sound = sound || new AudioContext({ sampleRate: RATE }); }
+function openEditor(d) {
+  draft = Object.assign({ id: "", name: "", samples: null, from: 0, to: 0, picture: null, face: "", movie: "" }, d);
+  $("name").value = draft.name; $("manage").hidden = !draft.id; $("remove").textContent = words.remove; $("remove").dataset.sure = "";
+  $("movie").hidden = $("frame").hidden = !draft.movie; if (draft.movie) $("movie").src = draft.movie; else $("movie").removeAttribute("src");
+  $("editorNote").textContent = draft.samples ? "" : words.reading; $("save").disabled = $("listen").disabled = !draft.samples;
+  drawFace(); if (!$("editor").open) $("editor").showModal(); if (draft.samples) setLength();
+}
+function setLength() {
+  const long = draft.samples.length / RATE;
+  draft.to = draft.to || Math.min(long, LONGEST);
+  for (const id of ["from", "to"]) { $(id).max = long; $(id).value = draft[id]; }
+  let top = 0.001; const n = 600, step = Math.max(1, Math.floor(draft.samples.length / n)); draft.bars = [];
+  for (let i = 0; i < n; i++) { let m = 0; for (let j = i * step, e = Math.min(draft.samples.length, j + step), by = Math.max(1, step >> 8); j < e; j += by) m = Math.max(m, Math.abs(draft.samples[j])); draft.bars.push(m); top = Math.max(top, m); }
+  draft.bars = draft.bars.map(b => b / top); drawWave();
+}
+function drawWave() {
+  const c = $("wave"), g = c.getContext("2d"), w = c.width = c.clientWidth * devicePixelRatio, h = c.height = c.clientHeight * devicePixelRatio, long = draft.samples.length / RATE;
+  draft.bars.forEach((b, i) => { const t = i / draft.bars.length * long; g.fillStyle = t >= draft.from && t <= draft.to ? "#ff6b4a" : "#4a5057"; const y = Math.max(2, b * h * .9); g.fillRect(i / draft.bars.length * w, (h - y) / 2, Math.max(1, w / draft.bars.length - 1), y); });
+  $("times").textContent = (draft.to - draft.from).toFixed(1) + " " + words.seconds;
+  $("fromText").textContent = words.from + ": " + draft.from.toFixed(2); $("toText").textContent = words.to + ": " + draft.to.toFixed(2);
+}
+function cut(which, t) {
+  const long = draft.samples.length / RATE;
+  t = Math.max(0, Math.min(long, t));
+  if (which === "from") { draft.from = Math.min(t, long - .1); draft.to = Math.min(LONGEST + draft.from, Math.max(draft.to, draft.from + .1)); }
+  else { draft.to = Math.max(t, .1); draft.from = Math.max(draft.to - LONGEST, Math.min(draft.from, draft.to - .1)); }
+  $("from").value = draft.from; $("to").value = draft.to; quiet(); drawWave();
+}
+$("from").oninput = () => cut("from", +$("from").value); $("to").oninput = () => cut("to", +$("to").value);
+let hand = "";
+const at = e => { const r = $("wave").getBoundingClientRect(); return (e.clientX - r.left) / r.width * draft.samples.length / RATE; };
+$("wave").onpointerdown = e => { if (!draft.samples) return; const t = at(e); hand = Math.abs(t - draft.from) < Math.abs(t - draft.to) ? "from" : "to"; $("wave").setPointerCapture(e.pointerId); cut(hand, t); };
+$("wave").onpointermove = e => { if (hand) cut(hand, at(e)); }; $("wave").onpointerup = $("wave").onpointercancel = () => { hand = ""; };
+// What friends get: the chosen part, at an even loudness, without a click at its ends.
+function finished() {
+  const s = draft.samples.slice(Math.round(draft.from * RATE), Math.round(draft.to * RATE)), fade = Math.min(480, s.length >> 1);
+  let top = 0, sum = 0; for (const v of s) { top = Math.max(top, Math.abs(v)); sum += v * v; }
+  const level = Math.sqrt(sum / s.length), gain = top > .001 ? Math.min(.18 / Math.max(level, 1e-4), .95 / top, 8) : 1;
+  for (let i = 0; i < s.length; i++) s[i] *= gain * Math.min(1, i / fade, (s.length - 1 - i) / fade);
+  return s;
+}
+function quiet() { if (heard) { heard.onended = null; heard.stop(); heard = null; $("listen").textContent = words.listen; } }
+$("listen").onclick = () => {
+  if (heard) return quiet();
+  const s = finished(), b = audio().createBuffer(1, s.length, RATE); b.copyToChannel(s, 0); sound.resume();
+  heard = sound.createBufferSource(); heard.buffer = b; heard.connect(sound.destination); heard.onended = quiet; heard.start(); $("listen").textContent = words.quiet;
+};
+async function read(data) {
+  const b = await audio().decodeAudioData(data), s = new Float32Array(b.length);
+  for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < s.length; i++) s[i] += d[i] / b.numberOfChannels; }
+  return s;
+}
+function lengthOf(url) {
+  return new Promise(done => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => done({ long: v.duration, movie: v.videoWidth > 0 }); v.onerror = () => done({ long: 0, movie: false }); v.src = url; });
+}
+$("addFile").onchange = async () => {
+  const f = $("addFile").files[0]; $("addFile").value = ""; if (!f) return;
+  const url = URL.createObjectURL(f), about = await lengthOf(url), d = { name: f.name.replace(/\.[^.]*$/, "").slice(0, 40), movie: about.movie ? url : "" };
+  openEditor(d); const mine = draft;
+  if ((isFinite(about.long) && about.long > 1200) || f.size > 1.5e9) { $("editorNote").textContent = words.long; return; }
+  try { const s = await read(await f.arrayBuffer()); if (draft !== mine) return; if (s.length < RATE / 10) throw 0; draft.samples = s; $("editorNote").textContent = ""; $("save").disabled = $("listen").disabled = false; setLength(); }
+  catch (e) { if (draft === mine) $("editorNote").textContent = words.unread; }
+};
+async function editSaved(id) {
+  const c = state.clips.find(x => x.id === id); if (!c) return;
+  openEditor({ id: id, name: c.name, face: faces[c.id + "." + c.picture] || "" }); const mine = draft;
+  try { const s = await read(await (await ask("sound", id)).arrayBuffer()); if (draft !== mine) return; draft.samples = s; draft.saved = true; draft.to = s.length / RATE; $("editorNote").textContent = ""; $("save").disabled = $("listen").disabled = false; setLength(); }
+  catch (e) { if (draft === mine) $("editorNote").textContent = words.unread; }
+}
+function drawFace() { $("faceNow").style.backgroundImage = draft.face ? "url(" + draft.face + ")" : ""; $("faceNow").textContent = draft.face ? "" : letter($("name").value); }
+$("name").oninput = drawFace;
+async function setFace(source, w, h) {
+  const c = document.createElement("canvas"), k = Math.max(320 / w, 180 / h); c.width = 320; c.height = 180;
+  c.getContext("2d").drawImage(source, (320 - w * k) / 2, (180 - h * k) / 2, w * k, h * k);
+  draft.picture = await new Promise(done => c.toBlob(done, "image/jpeg", .85)); draft.face = c.toDataURL("image/jpeg", .85); drawFace();
+}
+$("pictureFile").onchange = async () => {
+  const f = $("pictureFile").files[0]; $("pictureFile").value = ""; if (!f) return;
+  const i = new Image(), url = URL.createObjectURL(f); i.src = url;
+  try { await i.decode(); await setFace(i, i.naturalWidth, i.naturalHeight); $("editorNote").textContent = ""; } catch (e) { $("editorNote").textContent = words.unread; }
+  URL.revokeObjectURL(url);
+};
+$("frame").onclick = () => { const v = $("movie"); if (v.videoWidth) setFace(v, v.videoWidth, v.videoHeight); };
+$("noPicture").onclick = () => { draft.picture = new Blob([]); draft.face = ""; drawFace(); };
+$("save").onclick = async () => {
+  const whole = draft.saved && draft.from === 0 && Math.abs(draft.to - draft.samples.length / RATE) < .011; // only the name or the picture changed
+  let body = new Blob([]);
+  if (!whole) { const s = finished(), out = new Int16Array(s.length); for (let i = 0; i < s.length; i++) out[i] = Math.max(-32767, Math.min(32767, Math.round(s[i] * 32767))); body = new Blob([out]); }
+  $("save").disabled = true; $("editorNote").textContent = words.saving;
+  const r = await act("put", draft.id, $("name").value, body);
+  if (r && draft.picture) await act("face", r.saved, "", draft.picture);
+  $("save").disabled = false;
+  if (r) $("editor").close(); else $("editorNote").textContent = words.failed;
+};
+$("editor").onclose = () => { quiet(); $("movie").pause(); if (draft && draft.movie) URL.revokeObjectURL(draft.movie); draft = null; };
+$("cancel").onclick = () => $("editor").close();
+$("remove").onclick = async () => { if (!$("remove").dataset.sure) { $("remove").dataset.sure = 1; $("remove").textContent = words.sure; return; } if (await act("remove", draft.id)) $("editor").close(); };
+$("before").onclick = () => act("move", draft.id, "-1"); $("after").onclick = () => act("move", draft.id, "1");
+
+$("clipsave").onclick = async () => { const r = await act("clipsave"); if (r && !r.saved) { asking++; $("status").textContent = words.nothing; } else if (r && pc) editSaved(r.saved); };
+$("clipstop").onclick = () => act("clipstop");
+$("live").onclick = () => state && act("live", state.live ? 0 : 1);
+$("everyone").onclick = () => act("who", "everyone"); $("friends").onclick = () => act("who", "friends");
+for (const b of $("clipwho").children) b.onclick = () => act("clipwho", b.dataset.v);
+for (const b of $("language").children) b.onclick = () => act("english", b.dataset.v);
+$("more").onclick = () => $("options").showModal(); $("close").onclick = () => $("options").close();
+for (const id of ["keep", "remote"]) $(id).onclick = () => act(id, state[id] ? 0 : 1);
+$("newkey").onclick = () => act("newkey");
+$("quit").onclick = async () => { await act("quit"); clearTimeout(soon); stopped = true; $("options").close(); problem(words.closed); };
+const waiting = {};
+for (const id of ["mine", "theirs", "clipVolume"]) $(id).oninput = () => {
+  held = Date.now(); $(id + "Value").textContent = $(id).value + "%";
+  if (!waiting[id]) waiting[id] = setTimeout(() => { waiting[id] = 0; act(id === "clipVolume" ? "clips" : id, $(id).value); }, 120);
+};
+async function poll() { if (!stopped && !document.hidden && Date.now() - held > 1500) await act("state"); setTimeout(poll, 1500); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !stopped) act("state"); });
+if (key) poll(); else problem(words.scan);
+</script>
+</body>
+</html>

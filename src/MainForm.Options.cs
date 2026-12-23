@@ -11,12 +11,14 @@ namespace SquadTunes
         [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window, int id, int modifiers, int key);
         [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window, int id);
 
-        const int Count = 4; // shortcuts
-        readonly bool[] shared = new bool[Count];  // another program uses the same combination
-        readonly bool[] watched = new bool[Count];
-        readonly KeyWatcher watcher = new KeyWatcher(Count);
+        // Shortcuts: four of the program, two of the sound board, one per clip, and the one of the clip being edited.
+        const int Main4 = 4, SaveKey = 4, StopKey = 5, FirstClip = 6, DraftKey = FirstClip + ClipStore.MaxClips, Slots = DraftKey + 1;
+        int Count { get { return FirstClip + clips.Items.Count; } }
+        readonly bool[] shared = new bool[Slots];  // another program uses the same combination
+        readonly bool[] watched = new bool[Slots];
+        readonly KeyWatcher watcher = new KeyWatcher(Slots);
         readonly System.Windows.Forms.Timer watchTimer = new System.Windows.Forms.Timer { Interval = 30 };
-        FlatButton[] keyButtons;
+        FlatButton[] keyButtons = new FlatButton[Slots];
         Label2 keyHelp;
         int capturing = -1;
 
@@ -144,25 +146,13 @@ namespace SquadTunes
             Put(keys, new FlatButton { Text = T("איפוס", "Reset") }, Col - 12 - 76, 10, 76, 28, 13, false).Click += delegate
             {
                 StopCapture(); UnregisterKeys();
+                foreach (int k in Settings.DefaultKeys()) FreeKey(k);
                 Settings.DefaultKeys().CopyTo(settings.Keys, 0);
                 RegisterKeys(); settings.Save();
             };
             string[] names = { T("הפעלה וכיבוי", "Start / stop"), T("מי שומע", "Who hears"), T("מוזיקה חזקה יותר", "Music louder"),
                 T("מוזיקה חלשה יותר", "Music quieter") };
-            keyButtons = new FlatButton[Count];
-            for (int i = 0; i < Count; i++)
-            {
-                int n = i;
-                float y = 50 + i * 42;
-                Put(keys, new Label2 { Text = names[i] }, 16, y, 126, 34, 14, false);
-                keyButtons[i] = Put(keys, new FlatButton { AccessibleName = names[i] }, 146, y, 154, 34, 13, false);
-                keyButtons[i].Click += delegate { StopCapture(); UnregisterKeys(); capturing = n; Application.AddMessageFilter(this); ShowKeys(); };
-                keyButtons[i].LostFocus += delegate { if (capturing == n) StopCapture(); };
-                Put(keys, new FlatButton { Text = "×", AccessibleName = T("מחיקת הקיצור: ", "Remove shortcut: ") + names[i] }, 304, y, 34, 34, 16, false).Click += delegate
-                {
-                    StopCapture(); UnregisterKeys(); settings.Keys[n] = 0; RegisterKeys(); settings.Save();
-                };
-            }
+            for (int i = 0; i < Main4; i++) AddKey(keys, i, names[i], 50 + i * 42);
             keyHelp = Put(keys, new Label2 { Wrap = true, ForeColor = Look.Dim }, 16, 226, Col - 32, 104, 13, false);
             ShowKeys();
 
@@ -238,12 +228,41 @@ namespace SquadTunes
 
         // ---- shortcuts ----------------------------------------------------
 
+        int KeyAt(int slot) { return slot == DraftKey ? draft == null ? 0 : draft.Key : slot < FirstClip ? settings.Keys[slot] : clips.Items[slot - FirstClip].Key; }
+        void SetKey(int slot, int key)
+        {
+            if (slot == DraftKey) draft.Key = key; else if (slot < FirstClip) settings.Keys[slot] = key; else clips.Items[slot - FirstClip].Key = key;
+        }
+        // One action per shortcut.
+        void FreeKey(int key)
+        {
+            for (int i = 0; i < settings.Keys.Length; i++) if (settings.Keys[i] == key) settings.Keys[i] = 0;
+            bool changed = false;
+            foreach (var c in clips.Items) if (c.Key == key) { c.Key = 0; changed = true; }
+            if (changed) SaveClipList();
+        }
+        void SaveClipList() { try { clips.Save(); } catch (System.IO.IOException) { } catch (UnauthorizedAccessException) { } }
+
+        // A name, a button that asks for a new shortcut, and one that removes it.
+        void AddKey(Control parent, int slot, string name, float y)
+        {
+            bool narrow = slot == DraftKey;
+            Put(parent, new Label2 { Text = name }, 16, y, narrow ? 60 : 126, 34, 14, false);
+            var b = keyButtons[slot] = Put(parent, new FlatButton { AccessibleName = name }, narrow ? 84 : 146, y, narrow ? 216 : 154, 34, 13, false);
+            b.Click += delegate { StopCapture(); UnregisterKeys(); capturing = slot; Application.AddMessageFilter(this); ShowKeys(); };
+            b.LostFocus += delegate { if (capturing == slot) StopCapture(); };
+            Put(parent, new FlatButton { Text = "×", AccessibleName = T("מחיקת הקיצור: ", "Remove shortcut: ") + name }, 304, y, 34, 34, 16, false).Click += delegate
+            {
+                StopCapture(); UnregisterKeys(); SetKey(slot, 0); RegisterKeys(); settings.Save();
+            };
+        }
+
         void RegisterKeys()
         {
             bool any = false;
             for (int i = 0; i < Count; i++)
             {
-                int k = settings.Keys[i];
+                int k = KeyAt(i);
                 shared[i] = false;
                 watched[i] = KeyWatcher.MustWatch(k);
                 if (k != 0 && !watched[i])
@@ -261,13 +280,13 @@ namespace SquadTunes
             ShowKeys();
         }
 
-        void UnregisterKeys() { watchTimer.Stop(); for (int i = 1; i <= Count; i++) UnregisterHotKey(Handle, i); }
+        void UnregisterKeys() { watchTimer.Stop(); for (int i = 1; i <= Slots; i++) UnregisterHotKey(Handle, i); }
 
         void WatchKeys()
         {
             long now = Environment.TickCount;
             for (int i = 0; i < Count; i++)
-                if (watched[i] && watcher.Step(i, KeyWatcher.IsDown(settings.Keys[i]), i == 2 || i == 3, now)) Press(i);
+                if (watched[i] && watcher.Step(i, KeyWatcher.IsDown(KeyAt(i)), i == 2 || i == 3, now)) Press(i);
         }
 
         void Press(int shortcut)
@@ -278,6 +297,9 @@ namespace SquadTunes
                 case 1: SwitchWho(true); break;
                 case 2: musicSlider.Value += 0.05f; settings.MusicVolume = musicSlider.Value; Push(); break;
                 case 3: musicSlider.Value -= 0.05f; settings.MusicVolume = musicSlider.Value; Push(); break;
+                case SaveKey: KeepLast(true); break;
+                case StopKey: StopClips(); break;
+                default: if (shortcut >= FirstClip && shortcut < Count) PlayClip(clips.Items[shortcut - FirstClip]); break;
             }
         }
 
@@ -286,9 +308,15 @@ namespace SquadTunes
             bool single = false, any = false;
             for (int i = 0; i < Count; i++)
             {
-                int k = settings.Keys[i];
+                int k = KeyAt(i);
                 any |= shared[i];
                 single |= KeyWatcher.MustWatch(k) && !KeyWatcher.IsMouse(k);
+                if (i >= FirstClip && i - FirstClip < tiles.Length) { var t = tiles[i - FirstClip]; t.Shortcut = k == 0 ? "" : Settings.KeyText(k); t.Clash = shared[i]; t.Invalidate(); }
+            }
+            for (int i = 0; i < Slots; i++)
+            {
+                if (keyButtons[i] == null) continue;
+                int k = KeyAt(i);
                 keyButtons[i].Text = capturing == i ? T("לחץ על מקש או עכבר", "Press a key or button") : k == 0 ? T("בחר קיצור", "Choose") : Settings.KeyText(k);
                 keyButtons[i].Ink = capturing == i || shared[i] ? Look.Live : k == 0 ? Look.Dim : Look.Text;
                 keyButtons[i].Invalidate();
@@ -309,8 +337,8 @@ namespace SquadTunes
 
         void Choose(Keys data)
         {
-            for (int i = 0; i < Count; i++) if (settings.Keys[i] == (int)data) settings.Keys[i] = 0; // one action per shortcut
-            settings.Keys[capturing] = (int)data;
+            if (capturing != DraftKey) FreeKey((int)data); // the draft takes it only when saved
+            SetKey(capturing, (int)data);
             StopCapture(); settings.Save(); RefreshStatus();
         }
 

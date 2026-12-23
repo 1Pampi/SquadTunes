@@ -1,0 +1,31 @@
+name: Linux
+on:
+  push:
+    branches: [main, linux-app]
+    paths: ['linux/**', '.github/workflows/linux.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:24.04', 'debian:12', 'fedora:latest']
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          if command -v dnf; then dnf install -yq pipewire pipewire-utils wireplumber sox dbus-daemon python3 gawk util-linux procps-ng
+          else apt-get update -q && apt-get install -yq --no-install-recommends pipewire pipewire-bin wireplumber sox dbus python3 gawk util-linux procps; fi
+          mkdir -p /run/systemd/seats /run/systemd/sessions /run/systemd/users /run/systemd/machines # a container has no login manager, and older versions of wireplumber stop without it
+      - name: Decisions, disk, web, and a real sound server
+        run: |
+          code=0
+          { python3 linux/tests/test_plan.py && python3 linux/tests/test_app.py && bash linux/tests/install.sh && bash linux/tests/real.sh; } > out.txt 2>&1 || code=$?
+          cat out.txt
+          # readable on the public page of the run, without signing in
+          python3 -c "print('::notice title=result::' + open('out.txt', errors='replace').read()[:30000].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))"
+          exit $code

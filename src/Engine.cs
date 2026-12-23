@@ -170,6 +170,12 @@ namespace SquadTunes
         internal Action<float[], int> TestSink = null;
         internal bool TestWithoutMic = false, TestWithoutRoutes = false;
 
+        // The sound board: one voice for friends, one for the user's own headphones.
+        public readonly ClipVoice ClipFriends = new ClipVoice(), ClipMine = new ClipVoice();
+        public readonly Recent Recent = new Recent();
+        RenderStream headphones;
+        internal bool TestWithoutHeadphones = false;
+
         internal volatile string LastError;
 
         // Voice programs using a microphone right now: true when it is ours.
@@ -179,7 +185,7 @@ namespace SquadTunes
 
         const int MaxFrames = 4096;
         readonly DriftBuffer micBuffer = new DriftBuffer(1, 1080);
-        readonly float[] music = new float[MaxFrames * 2], one = new float[MaxFrames * 2], voice = new float[MaxFrames];
+        readonly float[] music = new float[MaxFrames * 2], one = new float[MaxFrames * 2], board = new float[MaxFrames * 2], voice = new float[MaxFrames];
         readonly AutoResetEvent wake = new AutoResetEvent(false);
         readonly QuietSessions quiet;
         readonly Routes routes;
@@ -223,6 +229,7 @@ namespace SquadTunes
             {
                 try
                 {
+                    KeepClips(); // first, because somebody just pressed a key
                     bool broken = (output != null && output.Faulted) || (mic != null && mic.Faulted);
                     if (++devicesAge >= (Relaxed && calm >= 10 ? 1 : 3) || broken || Targets != connectedTargets) { devicesAge = 0; FindDevices(out cable, out microphone); }
                     KeepOutput(cable);
@@ -245,6 +252,21 @@ namespace SquadTunes
             try { quiet.Restore(null, null); } catch (COMException) { }
             if (mic != null) mic.Dispose();
             if (output != null) output.Dispose();
+            if (headphones != null) headphones.Dispose();
+        }
+
+        // The headphones are opened only while a clip plays in them.
+        void KeepClips()
+        {
+            if (InMic && link != null && ClipFriends.Playing) link.Start(Fill);
+            if (Checked && !CableFound) ClipFriends.Drop(); // nobody could hear it
+            if (headphones != null && (headphones.Faulted || !ClipMine.Playing)) { if (headphones.Faulted) ClipMine.Drop(); headphones.Dispose(); headphones = null; }
+            if (!ClipMine.Playing || TestWithoutHeadphones || headphones != null) return;
+            IMMDevice d; string id;
+            if (Wasapi.CreateEnumerator().GetDefaultAudioEndpoint(Wasapi.Render, 0, out d) != 0 || IsCable(Wasapi.FriendlyName(d))) { ClipMine.Drop(); return; }
+            d.GetId(out id);
+            headphones = new RenderStream(id, delegate(float[] data, int frames) { if (!ClipMine.Read(data, frames)) Array.Clear(data, 0, frames * 2); }) { Failed = Wake };
+            headphones.Start();
         }
 
         void FindDevices(out string cable, out string microphone)
@@ -442,7 +464,7 @@ namespace SquadTunes
             if (InMic)
             {
                 // Also for a moment after sharing stops, so the music fades out instead of being cut.
-                if (Broadcasting && ProgramFound) link.Start(Fill); else if (!Mixer.MusicOn && Mixer.MusicLevel < 0.001f) link.Stop();
+                if ((Broadcasting && ProgramFound) || ClipFriends.Playing) link.Start(Fill); else if (!Mixer.MusicOn && Mixer.MusicLevel < 0.001f) link.Stop();
                 OutputWorking = true;
                 return;
             }
@@ -562,8 +584,9 @@ namespace SquadTunes
                 s.Buffer.Read(one, frames);
                 for (int i = 0; i < frames * 2; i++) music[i] += one[i];
             }
+            if (sources.Length > 0) Recent.Write(music, frames);
             micBuffer.Read(voice, frames);
-            Mixer.Process(music, voice, data, frames);
+            Mixer.Process(music, voice, data, frames, ClipFriends.Read(board, frames) ? board : null);
             var t = tape;
             if (t == null || InMic || tapeEnd >= t.Length) return;
             int n = Math.Min(frames * 2, t.Length - tapeEnd);

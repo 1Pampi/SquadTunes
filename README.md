@@ -10,6 +10,8 @@
 
 **[⬇ הורדה ישירה של SquadTunes](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes.exe)** (קובץ אחד קטן)
 
+יש לך לינוקס? [גרסת הניסיון ללינוקס](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes-linux.tar.gz), ו[ההסבר שלה](linux/README.md).
+
 ## התקנה
 
 1. מורידים את [`SquadTunes.exe`](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes.exe) ופותחים. ייתכן ש־Windows יזהיר מפני מפרסם לא מוכר, כי הקובץ לא חתום. הוא נבנה מהקוד שכאן על ידי GitHub, וקוד האימות שלו מופיע בעמוד ההורדה.
@@ -32,14 +34,29 @@
 | הפעלה וכיבוי | `Ctrl + Alt + Home` |
 | כולם שומעים / רק החברים | `Ctrl + Alt + End` |
 | מוזיקה חזקה או חלשה יותר | `Ctrl + Alt + PageUp / PageDown` |
+| שמירת 30 השניות האחרונות ללוח | `Ctrl + Alt + Insert` |
+| עצירת כל הקטעים בלוח | `Ctrl + Alt + Backspace` |
 
 את כל הקיצורים אפשר להחליף באפשרויות: מקש אחד, צירוף מקשים, או כפתור אמצעי או צדדי בעכבר.
 
 הכפתור "מה החברים שומעים?" מקליט חמש שניות ומשמיע לכם בדיוק את מה שעובר לחברים. ההקלטה נשארת בזיכרון ונמחקת.
 
+## לוח צלילים
+
+<img src="docs/board.png" width="640" alt="לוח הצלילים: קטעים עם תמונה, שם ומקש">
+
+קטעים קצרים שמשמיעים לחברים בלחיצת מקש, גם כשהשידור כבוי.
+
+- **ממה ששידרתם עכשיו:** מקש אחד שומר את 30 השניות האחרונות. עד שלוחצים הן רק בזיכרון.
+- **מקובץ:** גוררים לחלון שיר או סרטון, בוחרים התחלה וסוף (עד דקה), ושומרים. מסרטון אפשר לבחור גם את הרגע שיהיה התמונה.
+- לחיצה מנגנת, ולחיצה נוספת עוצרת. שלוש הנקודות על קטע פותחות עריכה: חיתוך, שם, תמונה ומקש.
+- בוחרים מי שומע: כולם, רק החברים או רק אתם. העוצמה של כל הקטעים מושווית, והמוזיקה נחלשת בזמן שקטע מתנגן.
+- במשחק עם "לחץ כדי לדבר" מחזיקים את מקש הדיבור בעצמכם. האפליקציה לא לוחצת על מקשים במשחק.
+- הקטעים נשמרים רק במחשב שלכם, עד 60 קטעים.
+
 ## טלפון
 
-- **שלט:** בעמוד "טלפון" מדליקים "לאפשר שליטה מהטלפון" וסורקים את הקוד. מהטלפון אפשר להפעיל, לעצור, לשנות עוצמה ולבחור תוכנות. הטלפון והמחשב צריכים להיות באותה רשת ביתית.
+- **שלט:** בעמוד "טלפון" מדליקים "לאפשר שליטה מהטלפון" וסורקים את הקוד. מהטלפון אפשר להפעיל, לעצור, לשנות עוצמה, לבחור תוכנות ולנגן קטעים מלוח הצלילים. הטלפון והמחשב צריכים להיות באותה רשת ביתית.
 - השלט כבוי עד שמדליקים אותו, ובלי הקוד הסודי אי אפשר לשלוט. "קוד חדש" מנתק את כל הטלפונים. הדף אינו מוצפן, לכן כדאי להדליק אותו רק ברשת שסומכים עליה.
 - **שירים בבלוטות׳:** טלפון שכבר מחובר ל־Windows יכול לנגן דרך המחשב. בשלב הזה רק אתם שומעים את זה, והחברים עוד לא. צריך Windows 10 בגרסה 2004 ומעלה.
 
@@ -69,6 +86,10 @@
 
 Share the sound of one program with your friends through any voice chat, on the microphone and headphones you already use. Run `SquadTunes.exe` from the [latest release](../../releases/latest), press the setup button once and approve it. A small audio effect is added to your own microphone; no virtual device is created and nothing has to be chosen in Discord or in the game. English is available under Options.
 
+On Linux with PipeWire, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes-linux.tar.gz) and read [its instructions](linux/README.md#squadtunes-for-linux).
+
+The sound board plays short clips to your friends at the press of a key. Keep the last 30 seconds of what you shared, or cut a clip of up to a minute out of a song or a video, with a picture and a key of its own. Clips stay on your computer.
+
 **Build:** run `build.cmd`. It uses the compiler included with Windows. The microphone component needs CMake and Visual Studio, see [mic/README.md](mic/README.md); without its files in `build\mic` the program falls back to VB-CABLE. **Test:** `run-tests.cmd`.
 
 | File | Role |
@@ -77,10 +98,11 @@ Share the sound of one program with your friends through any voice chat, on the 
 | `src/Dsp.cs` | Clock-drift buffer, mixer, ducking, limiter |
 | `src/Programs.cs` | Program list and "only friends" volume handling |
 | `src/Engine.cs` | Streams and automatic recovery |
+| `src/Clips.cs`, `src/MediaFile.cs` | Sound board: storage, playing, the last 30 seconds; reads music and video files |
 | `src/MicLink.cs`, `src/MicSetup.cs` | Sends the music to the component; installs and removes it |
 | `mic/` | The microphone component (C++) |
 | `src/AppRoute.cs`, `src/Routes.cs` | Only with VB-CABLE: gives chosen programs the virtual microphone, and returns it |
-| `src/MainForm*.cs`, `src/Controls.cs`, `src/Shortcuts.cs` | Window, tray, shortcuts |
+| `src/MainForm*.cs`, `src/Controls.cs`, `src/ClipViews.cs`, `src/Shortcuts.cs` | Window, tray, shortcuts |
 
 MIT license. The microphone component is based on [Somike](https://github.com/Eric-MR/somike) by Eric-MR and the Somike contributors, MIT license, see [mic/LICENSE-somike.txt](mic/LICENSE-somike.txt).
 

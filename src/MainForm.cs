@@ -51,6 +51,7 @@ namespace SquadTunes
             FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(Look.S(W), Look.S(H)); StartPosition = FormStartPosition.CenterScreen; KeyPreview = true; Icon = LoadIcon("app.ico", SystemInformation.IconSize);
             RememberPlace();
+            LoadClips();
             Build();
             tray.Visible = true;
             tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowUp(); };
@@ -92,18 +93,22 @@ namespace SquadTunes
             builtInMic = engine.InMic;
             Look.Rtl = !settings.English;
             RightToLeft = Look.Rtl ? RightToLeft.Yes : RightToLeft.No;
-            int page = options != null && options.Visible ? 1 : phone != null && phone.Visible ? 2 : help != null && help.Visible ? 3 : 0;
+            int page = options != null && options.Visible ? 1 : phone != null && phone.Visible ? 2 : help != null && help.Visible ? 3 : board != null && board.Visible ? 4 : editor != null && editor.Visible ? 5 : 0;
             var old = new List<Control>();
             foreach (Control c in Controls) old.Add(c);
             Controls.Clear();
             foreach (var c in old) c.Dispose();
-            main = new Panel { Bounds = ClientRectangle, BackColor = Look.Back };
-            options = new Panel { Bounds = ClientRectangle, BackColor = Look.Back, Visible = page == 1 };
-            phone = new Panel { Bounds = ClientRectangle, BackColor = Look.Back, Visible = page == 2 };
-            help = new Panel { Bounds = ClientRectangle, BackColor = Look.Back, Visible = page == 3 };
+            var whole = new Rectangle(0, 0, Look.S(W), Look.S(H)); // a minimized window has no size of its own
+            main = new Panel { Bounds = whole, BackColor = Look.Back };
+            options = new Panel { Bounds = whole, BackColor = Look.Back, Visible = page == 1 };
+            phone = new Panel { Bounds = whole, BackColor = Look.Back, Visible = page == 2 };
+            help = new Panel { Bounds = whole, BackColor = Look.Back, Visible = page == 3 };
+            board = new Panel { Bounds = whole, BackColor = Look.Back, Visible = page == 4 };
+            editor = new Panel { Bounds = whole, BackColor = Look.Back, Visible = page == 5 };
+            keyButtons = new FlatButton[Slots];
             main.Visible = page == 0;
-            Controls.Add(main); Controls.Add(options); Controls.Add(phone); Controls.Add(help);
-            BuildMain(); BuildOptions(); BuildPhone(); BuildHelp(); BuildTray();
+            Controls.Add(main); Controls.Add(options); Controls.Add(phone); Controls.Add(help); Controls.Add(board); Controls.Add(editor);
+            BuildMain(); BuildOptions(); BuildPhone(); BuildHelp(); BuildBoard(); BuildEditor(); BuildTray();
             building = false;
             Push();
             RefreshStatus();
@@ -162,7 +167,8 @@ namespace SquadTunes
             musicSlider = Put(vol, new Slider { Max = 1f, Value = settings.MusicVolume, AccessibleName = theirs }, 6, 104, 338, 28, 14, false);
             musicSlider.Changed += delegate { settings.MusicVolume = musicSlider.Value; Push(); };
 
-            power = Put(main, new FlatButton { Corner = 14 }, M, 476, W - 2 * M - 192, 62, 19, true);
+            power = Put(main, new FlatButton { Corner = 14 }, M, 476, W - 2 * M - 192 - 162, 62, 19, true);
+            Put(main, new FlatButton { Corner = 14, Text = T("לוח צלילים", "Sound board") }, W - M - 192 - 150, 476, 150, 62, 15, true).Click += delegate { Page(board); };
             power.Click += delegate
             {
                 if (engine.InMicBlocked) SetupMic(false); else if (engine.InMicMoved && MicSetup.Available) SetupMic(true); else if (engine.Checked && !engine.CableFound) { if (MicSetup.Available) SetupMic(true); else OpenUrl(CableUrl); } else if (engine.SpeakerIsCable) FixSpeaker(); else SetLive(!engine.Broadcasting, false);
@@ -219,7 +225,7 @@ namespace SquadTunes
         void Page(Panel p)
         {
             StopCapture();
-            options.Visible = p == options; phone.Visible = p == phone; help.Visible = p == help; main.Visible = p == main;
+            options.Visible = p == options; phone.Visible = p == phone; help.Visible = p == help; board.Visible = p == board; editor.Visible = p == editor; main.Visible = p == main;
             if (p == phone) { bluetooth.Refresh(); RefreshPhone(); }
             RefreshPrograms();
         }
@@ -239,7 +245,7 @@ namespace SquadTunes
         void SetLive(bool on, bool fromKey)
         {
             if (on && settings.Program == "") { ShowUp(); return; }
-            if (on && !engine.Broadcasting) liveSince = DateTime.Now;
+            if (on && !engine.Broadcasting) { liveSince = DateTime.Now; engine.Recent.Forget(); }
             engine.Broadcasting = on; engine.Wake();
             if (fromKey && settings.Cue) Cue.Play(on);
             RefreshStatus();
@@ -338,6 +344,7 @@ namespace SquadTunes
             }
             ConnectGames();
             RefreshTest();
+            RefreshClips();
             RefreshHint();
             KeepRemote(false);
             if (Visible) { RefreshPhone(); RefreshHelp(); }
