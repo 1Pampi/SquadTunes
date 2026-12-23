@@ -18,10 +18,11 @@ struct Levels {
 final class Engine {
     let friends: Device
     var programs: [String]
-    private(set) var onlyFriends: Bool
+    var onlyFriends: Bool
     let levels = UnsafeMutablePointer<Levels>.allocate(capacity: 1)
     private var tap = AudioObjectID(0), joined = AudioObjectID(0), runner: AudioDeviceIOProcID?
-    private var tapped: [AudioObjectID] = [], microphone = ""
+    private var tapped: [AudioObjectID] = [], muted = false, microphone = ""
+    var running: Bool { joined != 0 }
     private var description = CATapDescription()
 
     init(friends: Device, programs: [String], onlyFriends: Bool, music: Float) {
@@ -40,15 +41,16 @@ final class Engine {
     /// Call when programs open or close, or the microphone is replaced. A program that joins does not interrupt the voice.
     func refresh() throws {
         guard let mic = Device.microphone, mic.id != friends.id else { stop(); throw Problem("Choose your real microphone in the system's sound settings") }
-        let now = wanted
+        let now = programs.isEmpty ? [] : wanted
         let playsOn = now.flatMap { objects($0, kAudioProcessPropertyDevices, kAudioObjectPropertyScopeOutput) }.map(Device.init)
         levels.pointee.width = max(1, Float((playsOn.isEmpty ? [Device.headphones].compactMap { $0 } : playsOn).map(\.width).max() ?? 2) / 2)
         if joined != 0 && mic.uid == microphone {
-            if now == tapped { return }
+            if now == tapped && muted == onlyFriends { return }
             description.processes = now
+            description.muteBehavior = onlyFriends ? .mutedWhenTapped : .unmuted
             var a = address(kAudioTapPropertyDescription), d = description
             let code = withUnsafeMutablePointer(to: &d) { AudioObjectSetPropertyData(tap, &a, 0, nil, UInt32(MemoryLayout<CATapDescription>.size), $0) }
-            if code == noErr { tapped = now; return }
+            if code == noErr { (tapped, muted) = (now, onlyFriends); return }
             print("The tap was not changed in place (error \(code)), starting again")
         }
         stop()
@@ -77,7 +79,7 @@ final class Engine {
             Engine.mix(UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)), first, UnsafeMutableAudioBufferListPointer(output), levels)
         }, "The sound can't be read")
         try must(AudioDeviceStart(joined, runner), "The sound did not start")
-        tapped = processes
+        (tapped, muted) = (processes, onlyFriends)
         microphone = mic.uid
     }
 
@@ -113,5 +115,6 @@ final class Engine {
         }
         if tap != 0 { AudioHardwareDestroyProcessTap(tap) }
         (joined, tap, runner, tapped, microphone) = (0, 0, nil, [], "")
+        (levels.pointee.musicPeak, levels.pointee.voicePeak) = (0, 0)
     }
 }

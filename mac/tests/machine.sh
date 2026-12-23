@@ -6,6 +6,7 @@ set -u
 cd "$(dirname "$0")/../.."
 sw_vers -productVersion
 bash mac/build.sh || exit 1
+bash mac/tests/window.sh first
 brew install --cask blackhole-2ch blackhole-16ch blackhole-64ch 2>&1 | tail -4
 sudo killall coreaudiod; sleep 3
 T=mac/build/tool/tool
@@ -16,11 +17,14 @@ hears() { # is there a permission to listen? 700 Hz goes into the pretend microp
 hears
 # The programs that started this script, because the system asks about them and not about the script.
 P=$$; WHO=/usr/libexec/sshd-keygen-wrapper; while [ "$P" -gt 1 ]; do WHO="$WHO $(ps -o comm= -p "$P" | tr ' ' '?')"; P=$(ps -o ppid= -p "$P" | tr -d ' '); done
-WHO="$WHO $PWD/$T $PWD/mac/build/squadtunes"
+WHO="$WHO $PWD/$T $PWD/mac/build/SquadTunes.app/Contents/MacOS/SquadTunes"
 for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
   for w in $WHO; do case $w in /*) for s in kTCCServiceMicrophone kTCCServiceAudioCapture; do
     sudo sqlite3 "$db" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) values ('$s', '$w', 1, 2, 4, 1, 0, 'UNUSED', 0);"
   done;; esac; done
+  for s in kTCCServiceMicrophone kTCCServiceAudioCapture; do
+    sudo sqlite3 "$db" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) values ('$s', 'io.github.1pampi.squadtunes', 0, 2, 4, 1, 0, 'UNUSED', 0);"
+  done
   sudo sqlite3 "$db" "create temp table t as select * from access where service='kTCCServiceMicrophone'; update t set service='kTCCServiceAudioCapture'; insert or replace into access select * from t;"
 done
 sudo killall tccd; sleep 1
@@ -32,4 +36,5 @@ fi
 code=0
 bash mac/tests/real.sh "BlackHole 2ch" "BlackHole 64ch" || code=1
 bash mac/tests/real.sh "BlackHole 64ch" "BlackHole 2ch" || code=1
+bash mac/tests/window.sh || code=1
 exit $code

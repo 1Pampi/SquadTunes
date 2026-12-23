@@ -52,28 +52,46 @@ struct Device {
     static func named(_ name: String) -> Device? { all.first { $0.name == name || $0.uid == name } }
     static func usual(_ selector: AudioObjectPropertySelector) -> Device? { value(system, selector, AudioObjectID(0)).flatMap { $0 == 0 ? nil : Device(id: $0) } }
     static var headphones: Device? { usual(kAudioHardwarePropertyDefaultOutputDevice) }
-    static var microphone: Device? { usual(kAudioHardwarePropertyDefaultInputDevice) }
+    /// Not a virtual one: whoever made BlackHole the usual microphone still has a real one.
+    static var microphone: Device? {
+        let usual = usual(kAudioHardwarePropertyDefaultInputDevice)
+        if let u = usual, !u.name.hasPrefix("BlackHole 2ch") { return u }
+        return all.first { $0.inputs > 0 && ![kAudioDeviceTransportTypeVirtual, kAudioDeviceTransportTypeAggregate].contains(value($0.id, kAudioDevicePropertyTransportType, UInt32(0)) ?? 0) }
+    }
 }
 
 /// A program that uses sound. A browser plays through helpers, so all of them count as the app they live in.
 struct Program {
     let object: AudioObjectID
-    let name: String
+    let name, path: String
     let plays, listens: Bool
 
     static var all: [Program] {
         objects(system, kAudioHardwarePropertyProcessObjectList).compactMap { o in
-            guard let pid = value(o, kAudioProcessPropertyPID, pid_t(0)), pid > 0, pid != getpid() else { return nil }
-            var path = [CChar](repeating: 0, count: 4096)
-            guard proc_pidpath(pid, &path, 4096) > 0 else { return nil }
-            return Program(object: o, name: name(of: String(cString: path)), plays: value(o, kAudioProcessPropertyIsRunningOutput, UInt32(0)) == 1,
-                           listens: value(o, kAudioProcessPropertyIsRunningInput, UInt32(0)) == 1)
+            guard let pid = value(o, kAudioProcessPropertyPID, pid_t(0)), pid > 0, pid != getpid(), let path = app(of: pid) else { return nil }
+            let last = path.split(separator: "/").last.map(String.init) ?? path
+            return Program(object: o, name: last.hasSuffix(".app") ? String(last.dropLast(4)) : last, path: path,
+                           plays: value(o, kAudioProcessPropertyIsRunningOutput, UInt32(0)) == 1, listens: value(o, kAudioProcessPropertyIsRunningInput, UInt32(0)) == 1)
         }
     }
 
-    static func name(of path: String) -> String {
-        let parts = path.split(separator: "/").map(String.init)
-        if let app = parts.first(where: { $0.hasSuffix(".app") }) { return String(app.dropLast(4)) }
-        return parts.last ?? path
+    func listens(to device: Device) -> Bool { listens && objects(object, kAudioProcessPropertyDevices, kAudioObjectPropertyScopeInput).contains(device.id) }
+
+    private static func file(_ pid: pid_t) -> String? {
+        var path = [CChar](repeating: 0, count: 4096)
+        return proc_pidpath(pid, &path, 4096) > 0 ? String(cString: path) : nil
+    }
+
+    private static func bundle(_ path: String) -> String? { path.range(of: ".app/").map { String(path[..<$0.lowerBound]) + ".app" } }
+
+    /// Safari plays through a part of the system that is not inside Safari. Only the system knows for whom it works.
+    private static let owner: (@convention(c) (pid_t) -> pid_t)? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid")
+        .map { unsafeBitCast($0, to: (@convention(c) (pid_t) -> pid_t).self) }
+
+    private static func app(of pid: pid_t) -> String? {
+        guard let path = file(pid) else { return nil }
+        if let b = bundle(path) { return b }
+        if let o = owner?(pid), o > 0, o != pid, let b = file(o).flatMap(bundle) { return b }
+        return path
     }
 }

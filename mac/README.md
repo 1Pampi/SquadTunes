@@ -6,8 +6,8 @@ Needs macOS 14.4 or newer, Apple's command line tools, and [BlackHole 2ch](https
 
 ```
 bash mac/build.sh
-mac/build/squadtunes --list
-mac/build/squadtunes "Google Chrome" --volume 0.5
+mac/build/SquadTunes.app/Contents/MacOS/SquadTunes --list
+mac/build/SquadTunes.app/Contents/MacOS/SquadTunes "Google Chrome" --volume 0.5
 ```
 
 Choose **BlackHole 2ch** as the microphone in Discord or in the game. `--only-friends` makes the program silent for you.

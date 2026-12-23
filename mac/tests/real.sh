@@ -15,14 +15,14 @@ e() { $W level "$T/ears.raw" "$(echo "$1 - $T0 + $2" | bc)" "$3" "$4"; }
 sw_vers -productVersion; cp $W "$T/player"; cp $W "$T/second"
 $W usual "BlackHole 16ch" "$EARS"
 $W tone "BlackHole 16ch" 700 0.1 60 & "$T/player" tone "$EARS" 1000 0.2 60 &
-sleep 1; build/squadtunes --list
+sleep 1; build/SquadTunes.app/Contents/MacOS/SquadTunes --list
 $W rec "$FRIENDS" "$T/friends.raw" 34 & R1=$!; $W rec "$EARS" "$T/ears.raw" 34 & R2=$!; T0=$(now)
-sleep 2; build/squadtunes --to "$FRIENDS" player second --volume 0.5 > "$T/a.log" 2>&1 & 
-sleep 4.5; SHARE=$(now); A=$(pgrep -f 'build/squadtunes --to'); C0=$(ps -o time= -p "$A"); sleep 5; C1=$(ps -o time= -p "$A"); RAM=$(ps -o rss= -p "$A")
+sleep 2; build/SquadTunes.app/Contents/MacOS/SquadTunes --to "$FRIENDS" player second --volume 0.5 > "$T/a.log" 2>&1 & 
+sleep 4.5; SHARE=$(now); A=$(pgrep -f 'build/SquadTunes.app/Contents/MacOS/SquadTunes --to'); C0=$(ps -o time= -p "$A"); sleep 5; C1=$(ps -o time= -p "$A"); RAM=$(ps -o rss= -p "$A")
 JOIN=$(now); "$T/second" tone "$EARS" 1500 0.2 60 & sleep 3; SECOND=$(now); sleep 2
 kill -9 "$A"; sleep 1; DEAD=$(now); sleep 2
-build/squadtunes --to "$FRIENDS" player --volume 0.5 --only-friends > "$T/b.log" 2>&1 & sleep 3; ONLY=$(now); sleep 3
-kill "$(pgrep -f 'build/squadtunes --to')"; sleep 1; CLOSED=$(now); sleep 2
+build/SquadTunes.app/Contents/MacOS/SquadTunes --to "$FRIENDS" player --volume 0.5 --only-friends > "$T/b.log" 2>&1 & sleep 3; ONLY=$(now); sleep 3
+kill "$(pgrep -f 'build/SquadTunes.app/Contents/MacOS/SquadTunes --to')"; sleep 1; CLOSED=$(now); sleep 2
 wait $R1 $R2; cat "$T/a.log" "$T/b.log"
 S0=$(e "$T0" 1 1 1000); check "before: the program is heard in the headphones" "$(near "$S0" 0.2)" "$S0"
 M=$(d "$SHARE" 0 3 1000); V=$(d "$SHARE" 0 3 700); S=$(e "$SHARE" 0 3 1000)
@@ -35,6 +35,6 @@ S=$(e "$DEAD" 0 1.5 1000); V=$(d "$DEAD" 0 1.5 700); check "killed: I hear the m
 M=$(d "$ONLY" 0 2 1000); V=$(d "$ONLY" 0 2 700); S=$(e "$ONLY" 0 2 1000)
 check "only friends: they hear, I do not" "$(($(near "$M" 0.1) * $(near "$V" 0.1) * $(none "$S")))" "friends $M voice $V me $S"
 S=$(e "$CLOSED" 0 1.5 1000); check "closed: I hear the music again" "$(near "$S" "$S0")" "$S"
-LEFT=$(build/squadtunes --list | grep -c "device: SquadTunes"); check "nothing is left behind" "$([ "$LEFT" = 0 ] && echo 1 || echo 0)" "$LEFT"
+LEFT=$(build/SquadTunes.app/Contents/MacOS/SquadTunes --list | grep -c "device: SquadTunes"); check "nothing is left behind" "$([ "$LEFT" = 0 ] && echo 1 || echo 0)" "$LEFT"
 echo "COST: processor time $C0 -> $C1 in 5 seconds, $((RAM / 1024)) MB"
 exit $FAILED

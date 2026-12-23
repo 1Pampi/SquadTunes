@@ -1,9 +1,10 @@
-// The command line of the proof: squadtunes [--list] [--to DEVICE] [--volume 0.5] [--only-friends] PROGRAM...
+// Without arguments: the window. The command line: SquadTunes [--list] [--to DEVICE] [--volume 0.5] [--only-friends] PROGRAM...
 import CoreAudio
 import Foundation
 
 setbuf(stdout, nil)
 guard #available(macOS 14.4, *) else { print("SquadTunes needs macOS 14.4 or newer."); exit(1) }
+if !CommandLine.arguments.dropFirst().contains(where: { $0.hasPrefix("--") }) { MainActor.assumeIsolated { runWindow() } }
 var arguments = Array(CommandLine.arguments.dropFirst()), programs: [String] = [], to = "BlackHole 2ch", volume: Float = 0.5, only = false, list = false
 while !arguments.isEmpty {
     let a = arguments.removeFirst()
