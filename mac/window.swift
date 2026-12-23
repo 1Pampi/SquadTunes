@@ -37,6 +37,8 @@ extension Color {
     @Published var sharing = false { didSet { look() } }
     @Published var onlyFriends = UserDefaults.standard.bool(forKey: "onlyFriends") { didSet { UserDefaults.standard.set(onlyFriends, forKey: "onlyFriends"); look() } }
     @Published var volume = UserDefaults.standard.object(forKey: "volume") as? Double ?? 0.5 { didSet { UserDefaults.standard.set(volume, forKey: "volume"); engine?.levels.pointee.music = Float(volume) } }
+    @Published var mine = UserDefaults.standard.object(forKey: "mine") as? Double ?? 1 { didSet { UserDefaults.standard.set(mine, forKey: "mine"); keepMine() } }
+    private let own = Own()
     private(set) var listeners: [String] = []
     private var chosen = UserDefaults.standard.stringArray(forKey: "programs") ?? []
     private var engine: Engine?, timer: Timer?, silence = 0, looking = false, watched = AudioObjectID(0)
@@ -61,7 +63,7 @@ extension Color {
         look()
     }
 
-    func end() { timer?.invalidate(); stopClips(); remote?.stop(); engine?.stop() }
+    func end() { timer?.invalidate(); stopClips(); remote?.stop(); own.stop(); engine?.stop() }
 
     // The sound board.
 
@@ -146,6 +148,7 @@ extension Color {
         case "live": sharing = value == "1" && !chosen.isEmpty
         case "who": onlyFriends = value == "friends"
         case "theirs": guard let n = number else { return nil }; volume = n
+        case "mine": guard let n = number, n >= 0.05 else { return nil }; mine = n
         case "program": guard rows.contains(where: { $0.name == value }) else { return nil }; choose(value)
         case "clip": guard board.find(value) != nil else { return nil }; play(value)
         case "clipstop": stopClips()
@@ -157,7 +160,7 @@ extension Color {
     }
 
     private func phoneState() -> [String: Any] {
-        ["english": !hebrew, "live": sharing, "status": phoneStatus, "names": listeners, "onlyFriends": onlyFriends, "theirs": Int((volume * 100).rounded()),
+        ["english": !hebrew, "live": sharing, "status": phoneStatus, "names": listeners, "onlyFriends": onlyFriends, "mine": Int((mine * 100).rounded()), "theirs": Int((volume * 100).rounded()),
          "programs": rows.map { ["exe": $0.name, "name": $0.name, "playing": $0.plays, "on": $0.chosen] as [String: Any] },
          "clips": board.list.map { ["id": $0.id, "name": $0.name, "picture": $0.picture, "seconds": $0.seconds, "playing": playing.contains($0.id)] as [String: Any] }]
     }
@@ -173,7 +176,7 @@ extension Color {
     func look() {
         if looking { return } // starting the sound can call back here
         looking = true
-        defer { looking = false }
+        defer { keepMine(); looking = false }
         guard let friends = Device.named("BlackHole 2ch") else { engine?.stop(); engine = nil; listeners = []; return show(.blackhole, "", false, []) }
         if friends.id != watched { watched = friends.id; watch(friends.id, kAudioDevicePropertyDeviceIsRunningSomewhere) }
         if engine?.friends.id != friends.id { engine?.stop(); engine = Engine(friends: friends, programs: [], onlyFriends: onlyFriends, music: Float(volume)) }
@@ -190,6 +193,13 @@ extension Color {
         else if chosen.isEmpty { show(.nothing, say("בחר למטה מה החברים ישמעו", "Choose below what friends will hear"), false, list) }
         else if engine!.levels.pointee.musicPeak < 0.0005 { show(.nothing, say("מחובר. עכשיו תנגן משהו", "Connected. Now play something"), false, list) }
         else { show(.nothing, say("שומעים אותך ב־\(where_)", "Friends hear you in \(where_)"), true, list) }
+    }
+
+    /// Also when no call is open: the music must not jump up in the ears when a call ends.
+    private func keepMine() {
+        let names = chosen.filter { !listeners.contains($0) }
+        guard sharing, !onlyFriends, mine < 0.995, need == .nothing, let h = Device.headphones, h.name != "BlackHole 2ch" else { return own.stop() }
+        try? own.refresh(names, h, Float(mine))
     }
 
     private func programs(_ all: [Program], except: Set<String>) -> [Row] {
@@ -283,8 +293,8 @@ struct Main: View {
             side(say("רק החברים", "Only friends"), true)
         }.padding(6).background(Color.panel, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.edge))
         Card {
-            HStack { Text(say("עוצמה אצל החברים", "Volume for friends")); Spacer(); Text(verbatim: "\(Int((model.volume * 100).rounded()))%").foregroundStyle(Color.dim).monospacedDigit() }
-            Slider(value: $model.volume, in: 0...1).tint(.live).accessibilityLabel(say("עוצמה אצל החברים", "Volume for friends"))
+            loud(say("עוצמה אצלי", "Volume for me"), $model.mine, 0.05).disabled(model.onlyFriends).opacity(model.onlyFriends ? 0.45 : 1)
+            loud(say("עוצמה אצל החברים", "Volume for friends"), $model.volume, 0)
         }
         Card {
             Text(say("מה החברים ישמעו?", "What will friends hear?")).font(.headline)
@@ -304,6 +314,11 @@ struct Main: View {
             }
         }
         Text(say("השאר את SquadTunes פתוחה בזמן שיחה. בלעדיה גם הקול שלך לא עובר.", "Keep SquadTunes open during a call. Without it your voice does not pass either.")).foregroundStyle(Color.dim).font(.footnote)
+    }
+
+    @ViewBuilder private func loud(_ title: String, _ value: Binding<Double>, _ least: Double) -> some View {
+        HStack { Text(title); Spacer(); Text(verbatim: "\(Int((value.wrappedValue * 100).rounded()))%").foregroundStyle(Color.dim).monospacedDigit() }
+        Slider(value: value, in: least...1).tint(.live).accessibilityLabel(title)
     }
 
     private func side(_ title: String, _ only: Bool) -> some View {

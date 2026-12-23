@@ -15,5 +15,7 @@ for s in 16 32 128 256; do
   sips -z $((s * 2)) $((s * 2)) ../docs/logo.png --out build/icon.iconset/icon_${s}x$s@2x.png > /dev/null
 done
 iconutil -c icns build/icon.iconset -o $A/Resources/SquadTunes.icns
+mkdir -p $A/Resources/en.lproj $A/Resources/he.lproj
+cp he.strings $A/Resources/he.lproj/InfoPlist.strings; touch $A/Resources/en.lproj/InfoPlist.strings
 cp Info.plist $A/; cp ../LICENSE ../linux/window.html $A/Resources/
 codesign -s - -f build/SquadTunes.app; codesign -s - -f build/tool/tool

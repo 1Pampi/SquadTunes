@@ -1,0 +1,2 @@
+NSMicrophoneUsageDescription = "החברים ישמעו את הקול שלך יחד עם המוזיקה.";
+NSAudioCaptureUsageDescription = "החברים ישמעו את התוכנה שתבחר.";

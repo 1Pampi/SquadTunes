@@ -77,16 +77,20 @@ final class Engine {
         return (0..<Int(Double(heard.count) / step)).map { heard[min(heard.count - 1, Int(Double($0) * step))] }
     }
 
-    private var wanted: [AudioObjectID] {
-        Program.all.filter { p in programs.contains { $0.caseInsensitiveCompare(p.name) == .orderedSame } }.map(\.object).sorted()
+    static func find(_ programs: [String]) -> [AudioObjectID] {
+        programs.isEmpty ? [] : Program.all.filter { p in programs.contains { $0.caseInsensitiveCompare(p.name) == .orderedSame } }.map(\.object).sorted()
+    }
+
+    static func width(_ objects_: [AudioObjectID]) -> Float {
+        let playsOn = objects_.flatMap { objects($0, kAudioProcessPropertyDevices, kAudioObjectPropertyScopeOutput) }.map(Device.init)
+        return max(1, Float((playsOn.isEmpty ? [Device.headphones].compactMap { $0 } : playsOn).map(\.width).max() ?? 2) / 2)
     }
 
     /// Call when programs open or close, or the microphone is replaced. A program that joins does not interrupt the voice.
     func refresh() throws {
         guard let mic = Device.microphone, mic.id != friends.id else { stop(); throw Problem("Choose your real microphone in the system's sound settings") }
-        let now = programs.isEmpty ? [] : wanted
-        let playsOn = now.flatMap { objects($0, kAudioProcessPropertyDevices, kAudioObjectPropertyScopeOutput) }.map(Device.init)
-        levels.pointee.width = max(1, Float((playsOn.isEmpty ? [Device.headphones].compactMap { $0 } : playsOn).map(\.width).max() ?? 2) / 2)
+        let now = Engine.find(programs)
+        levels.pointee.width = Engine.width(now)
         if joined != 0 && mic.uid == microphone {
             if now == tapped && muted == onlyFriends { return }
             description.processes = now
@@ -175,5 +179,90 @@ final class Engine {
         if tap != 0 { AudioHardwareDestroyProcessTap(tap) }
         (joined, tap, runner, tapped, microphone) = (0, 0, nil, [], "")
         (levels.pointee.musicPeak, levels.pointee.voicePeak) = (0, 0)
+    }
+}
+
+/// My own volume. The chosen programs are silenced in the headphones and played there again at the volume that I choose; friends still get their own.
+/// It exists only while it is needed, and when this process ends the programs are heard directly again.
+@available(macOS 14.4, *)
+final class Own {
+    private struct Volume { var wanted: Float, now: Float, width: Float }
+    private let volume = UnsafeMutablePointer<Volume>.allocate(capacity: 1)
+    private var tap = AudioObjectID(0), joined = AudioObjectID(0), runner: AudioDeviceIOProcID?, tapped: [AudioObjectID] = [], place = ""
+    var running: Bool { joined != 0 }
+
+    init() { volume.initialize(to: Volume(wanted: 1, now: 1, width: 1)) }
+    deinit { stop(); volume.deallocate() }
+
+    func refresh(_ programs: [String], _ headphones: Device, _ loud: Float) throws {
+        let now = Engine.find(programs)
+        volume.pointee.wanted = loud
+        volume.pointee.width = Engine.width(now)
+        if joined != 0 && now == tapped && headphones.uid == place { return }
+        stop()
+        if now.isEmpty { return }
+        do { try start(now, headphones) } catch { stop(); throw error }
+    }
+
+    private func start(_ programs: [AudioObjectID], _ headphones: Device) throws {
+        let d = CATapDescription(stereoMixdownOfProcesses: programs)
+        d.uuid = UUID()
+        d.name = "SquadTunes"
+        d.isPrivate = true
+        d.muteBehavior = .mutedWhenTapped
+        try must(AudioHardwareCreateProcessTap(d, &tap), "The programs' sound can't be read")
+        let parts: [String: Any] = [
+            kAudioAggregateDeviceNameKey: "SquadTunes", kAudioAggregateDeviceUIDKey: "SquadTunes-" + UUID().uuidString,
+            kAudioAggregateDeviceIsPrivateKey: true, kAudioAggregateDeviceIsStackedKey: false, kAudioAggregateDeviceMainSubDeviceKey: headphones.uid,
+            kAudioAggregateDeviceTapAutoStartKey: false, kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: headphones.uid]],
+            kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: d.uuid.uuidString, kAudioSubTapDriftCompensationKey: true]],
+        ]
+        try must(AudioHardwareCreateAggregateDevice(parts as CFDictionary, &joined), "The devices can't be joined")
+        let volume = self.volume
+        volume.pointee.now = volume.pointee.wanted * volume.pointee.width
+        try must(AudioDeviceCreateIOProcIDWithBlock(&runner, joined, nil) { _, input, _, output, _ in
+            Own.play(UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)), UnsafeMutableAudioBufferListPointer(output), volume)
+        }, "The sound can't be read")
+        if headphones.inputs > 0 { closeMicrophone(headphones.inputs) }
+        try must(AudioDeviceStart(joined, runner), "The sound did not start")
+        (tapped, place) = (programs, headphones.uid)
+    }
+
+    /// A headset is also a microphone, and nothing here needs it.
+    private func closeMicrophone(_ streams: Int) {
+        let all = objects(joined, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput).count
+        guard let r = runner, all >= streams else { return }
+        let size = 12 + 4 * all, m = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 8)
+        defer { m.deallocate() }
+        m.storeBytes(of: unsafeBitCast(r, to: UnsafeMutableRawPointer.self), as: UnsafeMutableRawPointer.self)
+        m.storeBytes(of: UInt32(all), toByteOffset: 8, as: UInt32.self)
+        for i in 0..<all { m.storeBytes(of: i < streams ? 0 : 1, toByteOffset: 12 + 4 * i, as: UInt32.self) }
+        var a = address(kAudioDevicePropertyIOProcStreamUsage, kAudioObjectPropertyScopeInput)
+        let code = AudioObjectSetPropertyData(joined, &a, 0, nil, UInt32(size), m)
+        if code != noErr { print("error: the headset's microphone stays open (\(code))") }
+    }
+
+    /// On the sound thread.
+    private static func play(_ input: UnsafeMutableAudioBufferListPointer, _ output: UnsafeMutableAudioBufferListPointer, _ volume: UnsafeMutablePointer<Volume>) {
+        for b in output { if let d = b.mData { memset(d, 0, Int(b.mDataByteSize)) } }
+        guard output.count > 0, input.count > 0, let left = output[0].mData?.assumingMemoryBound(to: Float.self), let song = input[input.count - 1].mData?.assumingMemoryBound(to: Float.self) else { return }
+        let wide = max(1, Int(output[0].mNumberChannels)), songWide = max(1, Int(input[input.count - 1].mNumberChannels))
+        let frames = min(Int(output[0].mDataByteSize) / 4 / wide, Int(input[input.count - 1].mDataByteSize) / 4 / songWide)
+        // Some devices give each side its own buffer.
+        let right = wide > 1 ? left + 1 : output.count > 1 ? output[1].mData?.assumingMemoryBound(to: Float.self) : nil
+        for f in 0..<frames {
+            volume.pointee.now += (volume.pointee.wanted * volume.pointee.width - volume.pointee.now) * 0.001
+            left[f * wide] = max(-1, min(1, song[f * songWide] * volume.pointee.now))
+            right?[f * wide] = max(-1, min(1, song[f * songWide + songWide - 1] * volume.pointee.now))
+        }
+    }
+
+    func stop() {
+        if joined != 0 {
+            if let r = runner { AudioDeviceStop(joined, r); AudioDeviceDestroyIOProcID(joined, r) }
+            AudioHardwareDestroyAggregateDevice(joined)
+        }
+        if tap != 0 { AudioHardwareDestroyProcessTap(tap) }
+        (joined, tap, runner, tapped, place) = (0, 0, nil, [], "")
     }
 }
