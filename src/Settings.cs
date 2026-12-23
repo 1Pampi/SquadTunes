@@ -15,7 +15,8 @@ namespace SquadTunes
 
         public string Program = "", MicId = "";
         public float MusicVolume = 0.5f, MicVolume = 1f;
-        public bool OnlyFriends, Duck = true, Cue = true, English, AutoBroadcast, HideOnClose = true, TipShown;
+        public bool OnlyFriends, Duck = true, Cue = true, English, AutoBroadcast, HideOnClose = true, TipShown, InStartMenu = true, KeepDevices = true;
+        public string[] Devices = new string[6];
         // Order: broadcast, who hears, louder, quieter, microphone.
         public readonly int[] Keys = DefaultKeys();
 
@@ -54,6 +55,9 @@ namespace SquadTunes
             AutoBroadcast = Flag(map, "autoBroadcast", AutoBroadcast);
             HideOnClose = Flag(map, "hideOnClose", HideOnClose);
             TipShown = Flag(map, "tipShown", TipShown);
+            InStartMenu = Flag(map, "startMenu", InStartMenu);
+            KeepDevices = Flag(map, "keepDevices", KeepDevices);
+            for (int i = 0; i < Devices.Length; i++) if (map.TryGetValue("device" + i, out v) && v != "") Devices[i] = v;
             for (int i = 0; i < Keys.Length; i++)
             {
                 int k;
@@ -67,7 +71,8 @@ namespace SquadTunes
             var lines = new List<string> {
                 "program=" + Program, "micId=" + MicId, "music=" + MusicVolume.ToString(c), "mic=" + MicVolume.ToString(c),
                 "onlyFriends=" + OnlyFriends, "duck=" + Duck, "cue=" + Cue, "english=" + English,
-                "autoBroadcast=" + AutoBroadcast, "hideOnClose=" + HideOnClose, "tipShown=" + TipShown };
+                "autoBroadcast=" + AutoBroadcast, "hideOnClose=" + HideOnClose, "tipShown=" + TipShown, "startMenu=" + InStartMenu, "keepDevices=" + KeepDevices };
+            for (int i = 0; i < Devices.Length; i++) lines.Add("device" + i + "=" + Devices[i]);
             for (int i = 0; i < Keys.Length; i++) lines.Add("key" + i + "=" + Keys[i]);
             try
             {

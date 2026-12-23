@@ -16,7 +16,7 @@ jobs:
       - name: Unit tests (runners have no sound card, so device tests run locally)
         shell: cmd
         run: |
-          %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /out:build\tests.exe src\Dsp.cs src\Settings.cs tests\Tests.cs || exit /b 1
+          %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /out:build\tests.exe src\Dsp.cs src\Settings.cs src\DeviceGuard.cs tests\Tests.cs || exit /b 1
           build\tests.exe
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')

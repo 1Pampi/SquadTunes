@@ -15,6 +15,12 @@ namespace SquadTunes
 
     static class DefaultDevice
     {
+        public static void Set(string id, int role)
+        {
+            var policy = (IPolicyConfig)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")));
+            Marshal.ThrowExceptionForHR(policy.SetDefaultEndpoint(id, role));
+        }
+
         public static void Set(string id)
         {
             var policy = (IPolicyConfig)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")));

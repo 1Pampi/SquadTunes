@@ -9,7 +9,8 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("SquadTunes")]
 [assembly: AssemblyDescription("Share one program's sound with friends in voice chat")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyProduct("SquadTunes")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 namespace SquadTunes
 {
@@ -31,8 +32,12 @@ namespace SquadTunes
                 Application.SetCompatibleTextRenderingDefault(false);
                 var settings = new Settings(Path.Combine(Settings.Folder, "settings.ini"));
                 settings.Load();
+                if (settings.InStartMenu) StartMenu.Apply(true);
+                Autostart.Repair();
                 using (var engine = new Engine(Path.Combine(Settings.Folder, "restore.txt")))
                 {
+                    Array.Copy(settings.Devices, engine.Guard.Last, 6);
+                    engine.KeepDevices = settings.KeepDevices;
                     engine.Start();
                     Application.Run(new MainForm(settings, engine, Array.IndexOf(args, "--hidden") >= 0));
                 }
@@ -43,6 +48,7 @@ namespace SquadTunes
     static class Autostart
     {
         const string Path = "Software\\Microsoft\\Windows\\CurrentVersion\\Run", Name = "SquadTunes";
+        public static void Repair() { if (Enabled) Enabled = true; } // the app may have been moved
         public static bool Enabled
         {
             get { using (var k = Registry.CurrentUser.OpenSubKey(Path)) return k != null && k.GetValue(Name) != null; }

@@ -151,7 +151,8 @@ namespace SquadTunes
     {
         public readonly Mixer Mixer = new Mixer();
         public volatile string Program = "", MicId = "";
-        public volatile bool Broadcasting, OnlyFriends;
+        public volatile bool Broadcasting, OnlyFriends, KeepDevices;
+        public readonly DeviceGuard Guard = new DeviceGuard();
 
         // Status for the window.
         public volatile bool CableFound, ProgramFound, MicWorking, OutputWorking;
@@ -229,6 +230,7 @@ namespace SquadTunes
                 if (IsCable(name) && (cable == null || name.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase))) d.GetId(out cable);
             }
             CableFound = cable != null || TestSink != null;
+            if (KeepDevices) ProtectDevices(all);
             IMMDevice speaker;
             SpeakerIsCable = all.GetDefaultAudioEndpoint(Wasapi.Render, 0, out speaker) == 0 && IsCable(Wasapi.FriendlyName(speaker));
 
@@ -244,6 +246,35 @@ namespace SquadTunes
                 foreach (var m in mics) if (m.Id == id) microphone = id;
             }
             if (microphone == null && mics.Count > 0) microphone = mics[0].Id; // the default is our own cable: pick a real one
+        }
+
+        void ProtectDevices(IMMDeviceEnumerator all)
+        {
+            for (int flow = 0; flow < 2; flow++)
+            {
+                var real = new List<string>();
+                IMMDeviceCollection list;
+                all.EnumAudioEndpoints(flow, Wasapi.Active, out list);
+                uint count;
+                list.GetCount(out count);
+                for (uint i = 0; i < count; i++)
+                {
+                    IMMDevice d;
+                    list.Item(i, out d);
+                    if (IsCable(Wasapi.FriendlyName(d))) continue;
+                    string id;
+                    d.GetId(out id);
+                    real.Add(id);
+                }
+                for (int role = 0; role < 3; role++)
+                {
+                    IMMDevice d;
+                    string current = null;
+                    if (all.GetDefaultAudioEndpoint(flow, role, out d) == 0) d.GetId(out current);
+                    string restore = Guard.Check(flow * 3 + role, current, real);
+                    if (restore != null) DefaultDevice.Set(restore, role);
+                }
+            }
         }
 
         // Installing the cable often makes it the main speaker, and then the user hears nothing.

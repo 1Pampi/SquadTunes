@@ -10,7 +10,7 @@ static class Tests
     static int Main()
     {
         Drift(1.0002); Drift(0.9998); Gap(); Overflow();
-        Limiter(); Ducking(); MicAlways(); BadSamples(); Comp(); IniRoundTrip(); Hot();
+        Limiter(); Ducking(); MicAlways(); BadSamples(); Comp(); IniRoundTrip(); Hot(); Guarding();
         Console.WriteLine(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         return failed;
     }
@@ -88,6 +88,16 @@ static class Tests
         System.IO.File.WriteAllText(f, "music=banana\nmic=99\nkey0=\n=\n???"); t = new Settings(f); t.Load();
         Check("damaged settings file is safe", t.MusicVolume <= 1 && t.MicVolume <= 2, t.MusicVolume + " " + t.MicVolume);
         System.IO.File.Delete(f);
+    }
+    static void Guarding()
+    {
+        var g = new DeviceGuard(); var real = new System.Collections.Generic.List<string> { "headset", "speakers" };
+        Check("guard: unknown choice is left to the user", g.Check(0, "cable", real) == null, "");
+        Check("guard: never touches a real device", g.Check(0, "headset", real) == null, "");
+        Check("guard: brings the headset back", g.Check(0, "cable", real) == "headset", "");
+        g.Check(0, "speakers", real); Check("guard: follows the user's own change", g.Check(0, "cable", real) == "speakers", "");
+        real.Remove("speakers"); Check("guard: unplugged device falls back", g.Check(0, "cable", real) == "headset", "");
+        real.Clear(); Check("guard: nothing to restore", g.Check(0, "cable", real) == null && g.Check(0, null, real) == null, "");
     }
     static void Hot()
     {

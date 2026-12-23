@@ -31,11 +31,11 @@ static class Shots
         Call(f, "Page", true); Pump(300); Save(f, "4-options");
         set.English = true; Call(f, "Build"); Pump(300); Save(f, "5-options-en"); Call(f, "Page", false); Pump(2500); Save(f, "6-live-en");
         var p = Process.GetCurrentProcess();
-        var v = p.TotalProcessorTime; Pump(10000); p.Refresh(); Console.WriteLine("open behind a game: cpu {0:F3}%", (p.TotalProcessorTime - v).TotalSeconds / 10 / Environment.ProcessorCount * 100);
+        var v = p.TotalProcessorTime; Pump(5000); p.Refresh(); Console.WriteLine("open behind a game: cpu {0:F3}%", (p.TotalProcessorTime - v).TotalSeconds / 5 / Environment.ProcessorCount * 100);
         ShowWindow(f.Handle, 0); Pump(1000);
-        var c = p.TotalProcessorTime; int g = GC.CollectionCount(0); Pump(12000); p.Refresh();
+        var c = p.TotalProcessorTime; int g = GC.CollectionCount(0); Pump(6000); p.Refresh();
         Console.WriteLine("hidden+sharing: cpu {0:F3}% of the whole computer, private {1:F1} MB, working set {2:F1} MB, collections {3}",
-            (p.TotalProcessorTime - c).TotalSeconds / 12 / Environment.ProcessorCount * 100, p.PrivateMemorySize64 / 1048576.0, p.WorkingSet64 / 1048576.0, GC.CollectionCount(0) - g);
+            (p.TotalProcessorTime - c).TotalSeconds / 6 / Environment.ProcessorCount * 100, p.PrivateMemorySize64 / 1048576.0, p.WorkingSet64 / 1048576.0, GC.CollectionCount(0) - g);
         e.Dispose(); Environment.Exit(0);
     }
 }

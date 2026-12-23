@@ -29,7 +29,7 @@ namespace SquadTunes
         readonly System.Windows.Forms.Timer listTimer = new System.Windows.Forms.Timer { Interval = 2500 };
         readonly System.Windows.Forms.Timer saveTimer = new System.Windows.Forms.Timer { Interval = 800 };
         readonly Dictionary<string, Image> icons = new Dictionary<string, Image>();
-        readonly Icon iconIdle = DrawIcon(false), iconLive = DrawIcon(true);
+        readonly Icon iconIdle = LoadIcon("app.ico", SystemInformation.SmallIconSize), iconLive = LoadIcon("live.ico", SystemInformation.SmallIconSize);
         readonly bool[] keyTaken = new bool[5];
 
         Panel main, options;
@@ -51,7 +51,7 @@ namespace SquadTunes
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) Look.Scale = g.DpiX / 96f;
             Text = "SquadTunes"; BackColor = Look.Back; ForeColor = Look.Text;
             FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(Look.S(W), Look.S(H)); StartPosition = FormStartPosition.CenterScreen; KeyPreview = true; Icon = iconIdle;
+            ClientSize = new Size(Look.S(W), Look.S(H)); StartPosition = FormStartPosition.CenterScreen; KeyPreview = true; Icon = LoadIcon("app.ico", SystemInformation.IconSize);
             Build();
             tray.Visible = true;
             tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowUp(); };
@@ -98,7 +98,8 @@ namespace SquadTunes
 
         void BuildMain()
         {
-            Put(main, new Label2 { Text = "SquadTunes" }, M, 14, 200, 32, 21, true);
+            Put(main, new PictureBox { SizeMode = PictureBoxSizeMode.StretchImage, Image = Logo(), AccessibleName = "SquadTunes" }, M, 14, 32, 32, 14, false);
+            Put(main, new Label2 { Text = "SquadTunes" }, M + 42, 14, 180, 32, 21, true);
             var gear = Put(main, new FlatButton { Text = T("אפשרויות", "Options") }, W - M - 100, 14, 100, 32, 13, false);
             gear.Click += delegate { Page(true); };
             status = Put(main, new Label2 { ForeColor = Look.Dim }, M, 50, W - 2 * M, 24, 14, false);
@@ -139,6 +140,8 @@ namespace SquadTunes
             Put(main, new Label2 { Center = true, ForeColor = Look.Dim, Text = T("קיצור מהמשחק: ", "In-game shortcut: ") + Settings.KeyText(settings.Keys[0]) }, M, 596, W - 2 * M, 28, 13, false);
         }
 
+        static Image Logo() { using (var i = LoadIcon("app.ico", new Size(Look.S(32), Look.S(32)))) return new Bitmap(i.ToBitmap(), Look.S(32), Look.S(32)); }
+
         void BuildOptions()
         {
             Put(options, new Label2 { Text = T("אפשרויות", "Options") }, M, 14, 200, 32, 21, true);
@@ -158,7 +161,9 @@ namespace SquadTunes
             var card = Put(options, new Card(), M, 112, W - 2 * M, 236, 14, false);
             float y = 7;
             AddToggle(card, ref y, T("לפתוח יחד עם המחשב", "Open when the computer starts"), Autostart.Enabled, delegate(bool v) { Autostart.Enabled = v; });
+            AddToggle(card, ref y, T("להופיע בתפריט התחל", "Show in the Start menu"), settings.InStartMenu, delegate(bool v) { settings.InStartMenu = v; StartMenu.Apply(v); });
             AddToggle(card, ref y, T("להתחיל לשדר לבד כשנפתח", "Start sharing when opened"), settings.AutoBroadcast, delegate(bool v) { settings.AutoBroadcast = v; });
+            AddToggle(card, ref y, T("לשמור על האוזניות והמיקרופון", "Protect my headset and microphone"), settings.KeepDevices, delegate(bool v) { settings.KeepDevices = v; });
             AddToggle(card, ref y, T("להנמיך מוזיקה כשאני מדבר", "Lower music while I speak"), settings.Duck, delegate(bool v) { settings.Duck = v; });
             AddToggle(card, ref y, T("צליל קטן בלחיצה על קיצור", "Small sound for shortcuts"), settings.Cue, delegate(bool v) { settings.Cue = v; });
             AddToggle(card, ref y, T("כפתור הסגירה רק מסתיר", "Close button only hides"), settings.HideOnClose, delegate(bool v) { settings.HideOnClose = v; });
@@ -199,9 +204,9 @@ namespace SquadTunes
 
         void AddToggle(Control parent, ref float y, string text, bool on, Action<bool> changed)
         {
-            var t = Put(parent, new Toggle { Text = text, Checked = on }, 10, y, W - 2 * M - 20, 34, 14, false);
+            var t = Put(parent, new Toggle { Text = text, Checked = on }, 10, y, W - 2 * M - 20, 27, 14, false);
             t.CheckedChanged += delegate { changed(t.Checked); Push(); };
-            y += 37;
+            y += 28;
         }
 
         void BuildTray()
@@ -222,7 +227,7 @@ namespace SquadTunes
         // Copies the settings to the audio engine.
         void Push()
         {
-            engine.Program = settings.Program; engine.MicId = settings.MicId; engine.OnlyFriends = settings.OnlyFriends;
+            engine.KeepDevices = settings.KeepDevices; engine.Program = settings.Program; engine.MicId = settings.MicId; engine.OnlyFriends = settings.OnlyFriends;
             engine.Mixer.MusicGain = settings.MusicVolume * settings.MusicVolume;
             engine.Mixer.MicGain = settings.MicVolume; engine.Mixer.Duck = settings.Duck;
             musicValue.Text = Math.Round(settings.MusicVolume * 100) + "%";
@@ -250,6 +255,8 @@ namespace SquadTunes
 
         void RefreshStatus()
         {
+            for (int i = 0; i < 6; i++)
+                if (engine.Guard.Last[i] != settings.Devices[i] && engine.Guard.Last[i] != null) { settings.Devices[i] = engine.Guard.Last[i]; saveTimer.Stop(); saveTimer.Start(); }
             bool missing = engine.Checked && !engine.CableFound, live = engine.Broadcasting && !missing;
             string name = Programs.NiceName(settings.Program), s;
             if (missing) s = T("חסר מיקרופון וירטואלי. התקנה חד פעמית וחינמית.", "Virtual microphone missing. One free install.");
@@ -269,7 +276,7 @@ namespace SquadTunes
             {
                 power.Text = p; power.Fill = live ? Look.Raised : Look.Live; power.Ink = live ? Look.Text : Look.Ink; power.Invalidate();
                 var icon = live ? iconLive : iconIdle;
-                tray.Icon = icon; Icon = icon;
+                tray.Icon = icon;
             }
             if (!main.Visible || !Visible) return;
             musicSlider.ShowLevel(engine.Mixer.MusicLevel);
@@ -447,21 +454,9 @@ namespace SquadTunes
 
         static void OpenUrl(string url) { try { Process.Start(url); } catch (System.ComponentModel.Win32Exception) { } }
 
-        static Icon DrawIcon(bool live)
+        static Icon LoadIcon(string name, Size size)
         {
-            using (var b = new Bitmap(32, 32))
-            {
-                using (var g = Graphics.FromImage(b))
-                {
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    Look.Fill(g, new RectangleF(0, 0, 32, 32), 8, live ? Look.Live : Look.Raised);
-                    Color c = live ? Look.Ink : Look.Text;
-                    float[] bars = { 10, 20, 14, 8 };
-                    for (int i = 0; i < 4; i++) Look.Fill(g, new RectangleF(5 + i * 6, 16 - bars[i] / 2, 4, bars[i]), 2, c);
-                }
-                IntPtr h = b.GetHicon();
-                try { using (var i = Icon.FromHandle(h)) return (Icon)i.Clone(); } finally { }
-            }
+            using (var s = typeof(MainForm).Assembly.GetManifestResourceStream(name)) return new Icon(s, size);
         }
     }
 }

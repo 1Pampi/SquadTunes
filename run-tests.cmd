@@ -5,8 +5,8 @@ cd /d "%~dp0"
 set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
 if not exist build mkdir build
 "%CSC%" /nologo /platform:x64 /out:build\probe.exe src\Interop.cs tests\Probe.cs || exit /b 1
-"%CSC%" /nologo /platform:x64 /out:build\tests.exe src\Dsp.cs src\Settings.cs tests\Tests.cs || exit /b 1
-"%CSC%" /nologo /platform:x64 /out:build\chain.exe src\Interop.cs src\Dsp.cs src\Programs.cs src\DefaultDevice.cs src\Engine.cs tests\ChainTest.cs || exit /b 1
+"%CSC%" /nologo /platform:x64 /out:build\tests.exe src\Dsp.cs src\Settings.cs src\DeviceGuard.cs tests\Tests.cs || exit /b 1
+"%CSC%" /nologo /platform:x64 /out:build\chain.exe src\Interop.cs src\Dsp.cs src\Programs.cs src\DefaultDevice.cs src\DeviceGuard.cs src\Engine.cs tests\ChainTest.cs || exit /b 1
 copy /y build\probe.exe build\tone-levels.exe >nul
 copy /y build\probe.exe build\tone-recovery.exe >nul
 build\tests.exe || exit /b 1
