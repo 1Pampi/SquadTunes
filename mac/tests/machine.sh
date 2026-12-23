@@ -4,14 +4,32 @@
 set -u
 [ "${CI:-}" = true ] || { echo "Only for a temporary test machine."; exit 1; }
 cd "$(dirname "$0")/../.."
+sw_vers -productVersion
 bash mac/build.sh || exit 1
 brew install --cask blackhole-2ch blackhole-16ch blackhole-64ch 2>&1 | tail -4
 sudo killall coreaudiod; sleep 3
-csrutil status
+T=mac/build/tool/tool
+hears() { # is there a permission to listen? 700 Hz goes into the pretend microphone and must come out of it
+  $T tone "BlackHole 16ch" 700 0.1 5 & sleep 1; $T rec "BlackHole 16ch" "$TMPDIR/hears.raw" 2; wait $!
+  echo "the pretend microphone gives $($T level "$TMPDIR/hears.raw" 0.5 1 700)"; [ "$($T level "$TMPDIR/hears.raw" 0.5 1 700)" != 0.00000 ]
+}
+hears
+# The programs that started this script, because the system asks about them and not about the script.
+P=$$; WHO=/usr/libexec/sshd-keygen-wrapper; while [ "$P" -gt 1 ]; do WHO="$WHO $(ps -o comm= -p "$P" | tr ' ' '?')"; P=$(ps -o ppid= -p "$P" | tr -d ' '); done
+WHO="$WHO $PWD/$T $PWD/mac/build/squadtunes"; echo "started by: $WHO"
 for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
-  sudo sqlite3 "$db" "create temp table t as select * from access where service='kTCCServiceMicrophone'; update t set service='kTCCServiceAudioCapture'; insert or replace into access select * from t; select client, auth_value from access where service='kTCCServiceAudioCapture';"
+  sudo ls -la "$(dirname "$db")"
+  for w in $WHO; do case $w in /*) for s in kTCCServiceMicrophone kTCCServiceAudioCapture; do
+    sudo sqlite3 "$db" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) values ('$s', '$w', 1, 2, 4, 1, 0, 'UNUSED', 0);"
+  done;; esac; done
+  sudo sqlite3 "$db" "create temp table t as select * from access where service='kTCCServiceMicrophone'; update t set service='kTCCServiceAudioCapture'; insert or replace into access select * from t; select service, client, auth_value from access where service in ('kTCCServiceAudioCapture', 'kTCCServiceMicrophone');"
 done
 sudo killall tccd; sleep 1
+if ! hears; then
+  echo "No permission to listen on this machine."
+  sudo log show --last 1m --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null | grep -iE "tool|responsible|microphone" | cut -c1-600 | tail -25
+  exit 1
+fi
 code=0
 bash mac/tests/real.sh "BlackHole 2ch" "BlackHole 64ch" || code=1
 bash mac/tests/real.sh "BlackHole 64ch" "BlackHole 2ch" || code=1
