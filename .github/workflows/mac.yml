@@ -1,0 +1,35 @@
+name: Mac
+on:
+  push:
+    branches: [mac-app]
+    paths: ['mac/**', '.github/workflows/mac.yml']
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and prove
+        run: |
+          code=0
+          {
+            bash mac/build.sh &&
+            brew install --cask blackhole-2ch blackhole-16ch blackhole-64ch 2>&1 | tail -3
+            sudo killall coreaudiod; sleep 3
+            # Only on this temporary test machine: the permission a person gives in a dialog, for the same programs that already have the microphone here.
+            for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+              sudo sqlite3 "$db" "create temp table t as select * from access where service='kTCCServiceMicrophone'; update t set service='kTCCServiceAudioCapture'; insert or replace into access select * from t; select count(*) from access where service='kTCCServiceAudioCapture';"
+            done
+            sudo killall tccd; sleep 1
+            bash mac/tests/real.sh
+          } > out.txt 2>&1 || code=$?
+          cat out.txt
+          # readable on the public page of the run, without signing in
+          python3 -c "print('::notice title=result::' + open('out.txt', errors='replace').read()[-30000:].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))"
+          exit $code
