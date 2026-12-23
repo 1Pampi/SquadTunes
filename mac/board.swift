@@ -275,9 +275,10 @@ struct Editor: View {
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 0).onChanged { d in
                 guard ready else { return }
-                func at(_ x: CGFloat) -> Double { Double(x) / Double(box.size.width) * draft.long }
-                if grip == nil { grip = abs(at(d.startLocation.x) - draft.from) < abs(at(d.startLocation.x) - draft.to) }
-                draft.cut(start: grip!, at(d.location.x))
+                let second = draft.long / Double(max(1, box.size.width))
+                let first = Double(d.startLocation.x) * second, now = Double(d.location.x) * second
+                if grip == nil { grip = abs(first - draft.from) < abs(first - draft.to) }
+                draft.cut(start: grip!, now)
             }.onEnded { _ in grip = nil })
         }
         .frame(height: 90).background(Color.back, in: .rect(cornerRadius: 12)).environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
