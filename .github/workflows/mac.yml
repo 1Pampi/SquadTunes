@@ -21,5 +21,5 @@ jobs:
           bash mac/tests/machine.sh > out.txt 2>&1 || code=$?
           cat out.txt
           # readable on the public page of the run, without signing in
-          python3 -c "print('::notice title=result::' + open('out.txt', errors='replace').read()[-30000:].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))"
+          python3 -c "print('::notice title=result::' + ''.join(l for l in open('out.txt', errors='replace') if not l.startswith(('program:', 'recorded', 'BlackHole', '==>')))[-3900:].replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))"
           exit $code
