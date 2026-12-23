@@ -11,7 +11,7 @@ nothing has to be chosen in the game.
 ```
 squadtunes-mic list
 squadtunes-mic install --dry-run                  shows what would change, changes nothing
-squadtunes-mic install --restart-audio --verify   needs an administrator; undoes itself if Windows does not run the effect
+squadtunes-mic install --verify                  needs an administrator; undoes itself if Windows does not run the effect
 squadtunes-mic uninstall --all --restart-audio
 ```
 
@@ -21,7 +21,9 @@ squadtunes-mic uninstall --all --restart-audio
 - Creates `%ProgramData%\SquadTunes`, with the shared file that carries the music and a small log.
 - Adds the effect to the chosen microphone and turns "Audio enhancements" on for it.
 - Unlinks the Windows effect pack (Voice Clarity) from this microphone. While it is linked, Windows loads no other effect.
-- Restarts the Windows audio service, so all sound stops for a few seconds.
+- Restarts the Windows audio service, and services that depend on it, so all sound stops for a few seconds. The
+  microphone is changed only while that service is stopped: the audio engine knows only the effects that were registered
+  when it started, and a microphone that points to an unknown one cannot be opened (`0x887C003A`).
 
 The old values are saved first, and removing puts them back. Values that something else changed meanwhile are left alone.
 

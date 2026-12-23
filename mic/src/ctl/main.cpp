@@ -49,8 +49,7 @@ enum ExitCode : int {
     kExitUsage = 2,
     kExitRefused = 3,        // plan refused; choose an explicit --strategy
     kExitNeedsElevation = 4,
-    kExitUndone = 5,         // --verify: the effect did not run, so everything was put back
-    kExitReboot = 6,         // installed, but the audio service could not be restarted
+    kExitUndone = 5,         // it could not be made to work, so everything is as it was
 };
 
 // Console + report sink.
@@ -98,12 +97,12 @@ void PrintUsage(Output& out) {
     out.Line(L"  squadtunes-mic list");
     out.Line(L"  squadtunes-mic status    [--endpoint <id>|default]");
     out.Line(L"  squadtunes-mic install   [--endpoint <id>|default] [--strategy auto|composite|replace]");
-    out.Line(L"                          [--restart-audio [--verify]] [--dry-run]");
+    out.Line(L"                          [--verify] [--dry-run]");
     out.Line(L"  squadtunes-mic uninstall [--endpoint <id>|default | --all] [--restart-audio]");
     out.Line(L"  squadtunes-mic restart-audio   (reloads all audio effects, e.g. after an update)");
     out.Line();
     out.Line(L"install/uninstall/restart-audio require an elevated (administrator) prompt.");
-    out.Line(L"Exit codes: 0 ok, 1 failure, 2 usage, 3 refused (pick --strategy), 4 needs elevation, 5 undone, 6 reboot needed");
+    out.Line(L"Exit codes: 0 ok, 1 failure, 2 usage, 3 refused (pick --strategy), 4 needs elevation, 5 undone");
 }
 
 std::optional<Options> ParseArguments(int argc, wchar_t** argv, Output& out) {
@@ -203,11 +202,11 @@ std::wstring DescribeEdit(const inst::RegistryEdit& edit) {
     return {};
 }
 
-bool FinishWithRestart(bool restart, Output& out) {
+void FinishWithRestart(bool restart, Output& out) {
     if (!restart) {
         out.Line(L"Restart the Windows Audio service (or reboot) for the change to take effect,");
         out.Line(L"e.g. re-run with --restart-audio.");
-        return false;
+        return;
     }
     out.Line(L"Restarting Windows Audio (all audio pauses briefly)...");
     inst::Report report;
@@ -217,7 +216,6 @@ bool FinishWithRestart(bool restart, Output& out) {
         out.Line(L"Could not restart the audio service: " + win32::FormatHResult(hr) +
                  L". Please reboot.");
     }
-    return SUCCEEDED(hr);
 }
 
 std::wstring ExecutableDirectory() {
@@ -387,11 +385,26 @@ int CommandInstall(const Options& options, Output& out) {
                                     installed_dll, report);
     if (SUCCEEDED(hr)) hr = inst::RegisterApo(installed_dll);
     if (SUCCEEDED(hr)) hr = inst::CreateRingFile(report);
-    if (SUCCEEDED(hr)) hr = inst::ApplyInstallPlan(*id, before, plan, options.strategy, report);
+    const auto undo = [&] {
+        out.Line(L"Putting everything back.");
+        Options everything;
+        everything.all = true;
+        everything.restart_audio = true;
+        return CommandUninstall(everything, out) == kExitOk ? kExitUndone : kExitFailure;
+    };
+    // The audio engine knows only the effects that were registered when it started. A microphone
+    // that points to an unknown one cannot be opened at all (0x887C003A), so the microphone is
+    // changed only while the engine is stopped, and not at all when it cannot be stopped.
+    if (SUCCEEDED(hr)) {
+        out.Line(L"Restarting Windows Audio (all audio pauses briefly)...");
+        hr = inst::RestartAudioService(report, [&] {
+            return inst::ApplyInstallPlan(*id, before, plan, options.strategy, report);
+        });
+    }
     out.Lines(report);
     if (FAILED(hr)) {
         out.Line(L"Installation failed: " + win32::FormatHResult(hr));
-        return kExitFailure;
+        return undo();
     }
 
     switch (plan.status) {
@@ -405,18 +418,11 @@ int CommandInstall(const Options& options, Output& out) {
             out.Line(L"SquadTunes injector installed.");
             break;
     }
-    const bool restarted = FinishWithRestart(options.restart_audio, out);
-    if (options.restart_audio && !restarted) {
-        return kExitReboot;
-    }
-    if (options.verify && restarted) {
+    if (options.verify) {
         out.Line(L"Checking that the effect runs...");
         if (!EffectRuns(id->full)) {
-            out.Line(L"Windows did not run the effect. Putting everything back.");
-            Options undo;
-            undo.endpoint = id->full;
-            undo.restart_audio = true;
-            return CommandUninstall(undo, out) == kExitOk ? kExitUndone : kExitFailure;
+            out.Line(L"Windows did not run the effect.");
+            return undo();
         }
         out.Line(L"The effect runs.");
     }

@@ -88,7 +88,7 @@ HRESULT StartServiceAgain(SC_HANDLE service) {
 
 }  // namespace
 
-HRESULT RestartAudioService(Report& report) {
+HRESULT RestartAudioService(Report& report, const std::function<HRESULT()>& while_stopped) {
     ServiceHandle manager(::OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT));
     if (!manager) {
         return win32::LastErrorAsHResult();
@@ -119,6 +119,9 @@ HRESULT RestartAudioService(Report& report) {
     }
     if (SUCCEEDED(result)) {
         result = StopService(service.get());
+    }
+    if (SUCCEEDED(result) && while_stopped) {
+        result = while_stopped();
     }
 
     // Whatever happened above, everything that was stopped is started again.

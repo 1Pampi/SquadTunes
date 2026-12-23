@@ -4,6 +4,7 @@
 
 #include <windows.h>
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -54,7 +55,9 @@ using Report = std::vector<std::wstring>;
 [[nodiscard]] std::vector<EndpointId> EndpointsWithBackup();
 
 // --- Audio service -------------------------------------------------------------
-// Restarts "Windows Audio" (Audiosrv) so endpoint effect changes take effect.
-[[nodiscard]] HRESULT RestartAudioService(Report& report);
+// Restarts "Windows Audio" (Audiosrv) so endpoint effect changes take effect. `while_stopped` runs
+// only after the service has really stopped; when it cannot be stopped, nothing is called.
+[[nodiscard]] HRESULT RestartAudioService(Report& report,
+                                          const std::function<HRESULT()>& while_stopped = {});
 
 }  // namespace somike::installer
