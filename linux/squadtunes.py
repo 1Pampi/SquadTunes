@@ -56,9 +56,13 @@ class Graph:
         return self._streams("Stream/Output/Audio")
 
     def listeners(self):
-        """Programs that record a microphone, without those that record the speakers or only draw a meter."""
+        """Programs that record a microphone, without those that record the speakers or only draw a meter.
+
+        A filter on the microphone (noise or echo removal) is left out too: the program behind it
+        would hear everything twice, and the filter would cut the music.
+        """
         def microphone(p):
-            return not any(str(p.get(k, "")).lower() == "true" for k in ("stream.capture.sink", "stream.monitor"))
+            return "node.link-group" not in p and not any(str(p.get(k, "")).lower() == "true" for k in ("stream.capture.sink", "stream.monitor"))
         return [n for n in self._streams("Stream/Input/Audio") if microphone(self.nodes[n])]
 
     def channels(self, node, direction):
@@ -107,11 +111,17 @@ def read_graph():
     return Graph(json.loads(r.stdout))
 
 
-def start_middle(volume):
+def set_volume(node, volume):
+    """Left and right are added up on the way in, so half of it is the full loudness."""
+    r = subprocess.run(["pw-cli", "set-param", str(node), "Props", '{ "channelVolumes": [ %.4f ] }' % (volume / 2)],
+                       capture_output=True, timeout=5)
+    return r.returncode == 0
+
+
+def start_middle():
     """One stream in, one stream out: gives friends a volume of their own.
 
-    One channel, so that every voice program gets the same loudness. Left and right
-    are added up on the way in, and halved here.
+    One channel, so that every voice program gets the same loudness.
 
     The kernel stops it when this program dies in any way, and its links go with it.
     """
@@ -120,7 +130,7 @@ def start_middle(volume):
                            "node.autoconnect": False, "node.dont-reconnect": True, "state.restore-props": False})
     return subprocess.Popen(["setpriv", "--pdeathsig", "TERM", "pw-loopback", "-c", "1", "-m", "[ MONO ]", "-l", "20",
                              "--capture-props", props(IN),
-                             "--playback-props", props(OUT)[:-1] + ', "channelmix.volume": %.3f}' % (volume / 2)])
+                             "--playback-props", props(OUT)])
 
 
 def apply(graph, wanted):
@@ -137,15 +147,19 @@ def share(programs, targets, volume):
     stop = []
     for s in (signal.SIGINT, signal.SIGTERM):
         signal.signal(s, lambda *_: stop.append(1))
-    middle = start_middle(volume)
-    shown = None
+    middle = start_middle()
+    shown = ready = None
     try:
         while not stop:
             if middle.poll() is not None:
-                middle = start_middle(volume)  # the sound server was restarted
+                middle = start_middle()  # the sound server was restarted
             try:
                 g = read_graph()
-                wanted = plan(g, programs, targets)
+                end = g.find(OUT)
+                if end and end[0] != ready and set_volume(end[0], volume):
+                    ready = end[0]
+                # Nobody is connected before the volume is right.
+                wanted = plan(g, programs, targets) if end and end[0] == ready else set()
                 apply(g, wanted)
                 out = set(g.channels(g.find(OUT)[0], "output").values()) if g.find(OUT) else set()
                 hears = sorted({g.program(g.ports[i]["node.id"]) for o, i in wanted if o in out})

@@ -32,6 +32,7 @@ WORLD = [
     node(5, REC, "game", "cs2"), port(51, 5, "input", "FL"), port(52, 5, "input", "FR"),
     node(6, REC, "meter", "pavucontrol", **{"stream.monitor": "true"}), port(61, 6, "input", "MONO"),
     node(7, REC, "obs", "obs", **{"stream.capture.sink": True}), port(71, 7, "input", "FL"),
+    node(10, REC, "rnnoise", "pipewire", **{"node.link-group": "filter-1"}), port(110, 10, "input", "MONO"),
     node(8, "Audio/Source", "mic"), port(81, 8, "output", "MONO"), link(90, 81, 41),
     node(9, PLAY, "Discord", "Discord"), port(91, 9, "output", "FL"), port(92, 9, "output", "FR"),
 ]
