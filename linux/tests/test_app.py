@@ -143,7 +143,16 @@ class Web(unittest.TestCase):
         self.assertEqual(self.ask(self.pc, "clip", "שיר")[0], 200)
         self.assertEqual(self.ask(self.pc, "clip", "אחר")[0], 400)
         self.assertEqual(len(self.ask(self.phone, "clipsave")[1]["clips"]), 2)
-        self.assertEqual(self.ask(self.pc, "put", "", "x", b"1" * (web.MOST_BODY + 1))[0], 413) if sys.platform != "win32" else None
+
+    def test_too_much(self):
+        """Refused by its announced size, before any of it is read."""
+        c = http.client.HTTPConnection("127.0.0.1", self.pc.server_port, timeout=5)
+        self.addCleanup(c.close)
+        c.putrequest("POST", "/do?a=put")
+        c.putheader("X-Key", self.pc.key)
+        c.putheader("Content-Length", str(web.MOST_BODY + 1))
+        c.endheaders()
+        self.assertEqual(c.getresponse().status, 413)
 
     def test_home_only(self):
         for a, home in (("192.168.1.5", 1), ("10.0.0.1", 1), ("172.31.0.1", 1), ("172.32.0.1", 0), ("8.8.8.8", 0), ("::1", 0), ("x", 0)):
