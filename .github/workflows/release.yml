@@ -32,7 +32,9 @@ jobs:
           %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /codepage:65001 /out:build\remote.exe src\Remote.cs src\Qr.cs tests\RemoteTest.cs || exit /b 1
           build\remote.exe || exit /b 1
           %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /out:build\update.exe src\Updater.cs tests\UpdateTest.cs || exit /b 1
-          build\update.exe
+          build\update.exe || exit /b 1
+          %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /codepage:65001 /r:System.Drawing.dll /out:build\cliptest.exe src\Dsp.cs src\Clips.cs src\MediaFile.cs tests\ClipTest.cs || exit /b 1
+          build\cliptest.exe tests\clip.mp4
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
@@ -40,6 +42,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $hash = (Get-FileHash build\SquadTunes.exe).Hash
-          "Windows 11. Run ``SquadTunes.exe`` and press the setup button once. It works on the microphone and headphones you already use. See the README for the steps.`n`nWindows may warn about an unknown publisher because the file is not signed. It was built from this source by GitHub Actions.`n`nSHA-256: ``$hash``" | Out-File notes.md -Encoding utf8
-          gh release create $env:GITHUB_REF_NAME build\SquadTunes.exe mic\LICENSE-somike.txt --title "SquadTunes $env:GITHUB_REF_NAME" --notes-file notes.md
+          "Windows 11. Run ``SquadTunes.exe`` and press the setup button once. It works on the microphone and headphones you already use. See the README for the steps.`n`nLinux (trial): unpack ``SquadTunes-linux.tar.gz`` and run ``python3 squadtunes.py --install`` in its folder.`n`nWindows may warn about an unknown publisher because the file is not signed. It was built from this source by GitHub Actions.`n`nSHA-256: ``$hash``" | Out-File notes.md -Encoding utf8
+          git -c core.autocrlf=false archive --format=tar.gz --prefix=SquadTunes-linux/ -o build\SquadTunes-linux.tar.gz HEAD:linux
+          if ($LASTEXITCODE) { exit 1 }
+          gh release create $env:GITHUB_REF_NAME build\SquadTunes.exe build\SquadTunes-linux.tar.gz mic\LICENSE-somike.txt --title "SquadTunes $env:GITHUB_REF_NAME" --notes-file notes.md
           if ($LASTEXITCODE) { exit 1 }

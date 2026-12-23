@@ -11,7 +11,7 @@
 - Python 3.9 ומעלה (כבר מותקן כמעט תמיד) ודפדפן.
 
 ## התקנה
-הורד את התיקייה `linux`, פתח בה מסוף והרץ:
+הורד את [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes-linux.tar.gz), חלץ אותו, פתח מסוף בתיקייה שנוצרה והרץ:
 
 ```
 python3 squadtunes.py --install
@@ -53,7 +53,7 @@ Friends in Discord, CS2 and any other call hear your music next to your voice, o
 
 **Needs:** PipeWire 0.3.65 or newer (Ubuntu 23.04, Debian 12, Fedora 38 and later), Python 3.9 or newer, and a browser.
 
-**Install:** download the `linux` folder, open a terminal in it and run `python3 squadtunes.py --install`. No password is needed. To remove it: `squadtunes --uninstall`.
+**Install:** download [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes-linux.tar.gz), unpack it, open a terminal in its folder and run `python3 squadtunes.py --install`. No password is needed. To remove it: `squadtunes --uninstall`.
 
 **Use:** play something and choose it under "What will friends hear?", join a call, and press "Start sharing". Discord and games appear by themselves; browsers and recorders are off until you turn them on. Closing the window does not stop sharing: quit from the settings.
 

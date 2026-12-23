@@ -45,6 +45,16 @@ static class MicTest
             e.Broadcasting = false; e.Wake(); Thread.Sleep(2500);
             a = Read(file); Thread.Sleep(300); b = Read(file);
             Check("stopping really stops", BitConverter.ToInt32(b, 80) == 0 && BitConverter.ToInt64(a, 64) == BitConverter.ToInt64(b, 64), "");
+            // A clip while sharing is off: it has to reach the microphone by itself, and stop by itself.
+            var beep = new short[48000 * 2]; for (int i = 0; i < beep.Length; i++) beep[i] = (short)(Math.Sin(2 * Math.PI * 440 * (i / 2) / 48000) * 6000);
+            var press = Stopwatch.StartNew(); e.ClipFriends.Start(beep); e.Wake();
+            while (BitConverter.ToInt32(Read(file), 80) == 0 && press.ElapsedMilliseconds < 3000) Thread.Sleep(5);
+            Check("a clip starts quickly when sharing is off", press.ElapsedMilliseconds < 300, press.ElapsedMilliseconds + " ms");
+            Thread.Sleep(900); double loud = Level(Read(file));
+            Check("the clip arrives in the microphone", Math.Abs(loud / (6000 / 32768.0 / Math.Sqrt(2)) - 1) < 0.1, loud);
+            Thread.Sleep(3500); a = Read(file); Thread.Sleep(300); b = Read(file);
+            Check("after the clip the microphone is left alone", !e.ClipFriends.Playing && BitConverter.ToInt32(b, 80) == 0 && BitConverter.ToInt64(a, 64) == BitConverter.ToInt64(b, 64), "");
+            Check("the last seconds of the music were kept", e.Recent.Take() != null, "");
             e.Dispose(); tone.Kill();
         }
         Directory.Delete(root, true);

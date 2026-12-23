@@ -24,6 +24,10 @@ input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: var(--li
 #programs button[aria-checked=true] { background: var(--raised); } #programs span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #programs small { color: var(--good); font-size: 14px; }
 i { width: 46px; height: 26px; border-radius: 13px; background: var(--raised); position: relative; flex: none; } [aria-checked=true] i { background: var(--live); }
 i::after { content: ""; position: absolute; top: 4px; inset-inline-start: 4px; width: 18px; height: 18px; border-radius: 9px; background: var(--dim); } [aria-checked=true] i::after { inset-inline-start: 24px; background: var(--ink); }
+#clips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } #clips:empty { display: none; }
+#clips button { padding: 0; overflow: hidden; background: var(--raised); min-width: 0; border: 2px solid transparent; } #clips button[aria-pressed=true] { border-color: var(--live); }
+#clips b { display: grid; place-items: center; aspect-ratio: 16 / 9; font-size: 26px; background: #3a4e60 center / cover; } #clips span { display: block; padding: 8px 6px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#clipKeys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } #clipKeys button { background: var(--raised); min-height: 48px; font-size: 15px; }
 .off main > :not(header) { opacity: .4; pointer-events: none; }
 </style>
 </head>
@@ -36,12 +40,13 @@ i::after { content: ""; position: absolute; top: 4px; inset-inline-start: 4px; w
 <label for="mine"><span id="mineText"></span><output id="mineValue"></output></label><input id="mine" type="range" min="5" max="100">
 <label for="theirs"><span id="theirsText"></span><output id="theirsValue"></output></label><input id="theirs" type="range" min="0" max="100">
 </section>
+<section><h2 id="board"></h2><div id="clips"></div><div id="clipKeys"><button id="clipsave"></button><button id="clipstop"></button></div></section>
 <section><h2 id="what"></h2><div id="programs"></div></section>
 </main>
 <script>
 "use strict";
-const he = { start: "התחל שידור", stop: "עצור שידור", everyone: "כולם שומעים", friends: "רק החברים", mine: "עוצמה אצלי", theirs: "עוצמה אצל החברים", what: "מה החברים ישמעו?", playing: "מנגן", lost: "אין חיבור למחשב. בדוק ש־SquadTunes פתוחה ושהטלפון באותה רשת.", scan: "סרוק שוב את הקוד שבחלון הטלפון של SquadTunes." };
-const en = { start: "Start sharing", stop: "Stop sharing", everyone: "Everyone hears", friends: "Only friends", mine: "Volume for me", theirs: "Volume for friends", what: "What will friends hear?", playing: "Playing", lost: "Can't reach the computer. Check that SquadTunes is open and the phone is on the same network.", scan: "Scan the code in SquadTunes' phone window again." };
+const he = { start: "התחל שידור", stop: "עצור שידור", everyone: "כולם שומעים", friends: "רק החברים", mine: "עוצמה אצלי", theirs: "עוצמה אצל החברים", what: "מה החברים ישמעו?", playing: "מנגן", board: "לוח צלילים", clipsave: "לשמור 30 שניות", clipstop: "עצור הכול", lost: "אין חיבור למחשב. בדוק ש־SquadTunes פתוחה ושהטלפון באותה רשת.", scan: "סרוק שוב את הקוד שבחלון הטלפון של SquadTunes." };
+const en = { start: "Start sharing", stop: "Stop sharing", everyone: "Everyone hears", friends: "Only friends", mine: "Volume for me", theirs: "Volume for friends", what: "What will friends hear?", playing: "Playing", board: "Sound board", clipsave: "Keep 30 seconds", clipstop: "Stop all", lost: "Can't reach the computer. Check that SquadTunes is open and the phone is on the same network.", scan: "Scan the code in SquadTunes' phone window again." };
 const $ = id => document.getElementById(id);
 let words = he, state = null, held = 0, stopped = false, asking = 0;
 try { if (location.hash.length > 1) { localStorage.key1 = location.hash.slice(1); history.replaceState(null, "", "/"); } } catch (e) { }
@@ -69,6 +74,8 @@ function draw() {
   for (const id of ["everyone", "friends"]) { $(id).textContent = words[id]; $(id).setAttribute("aria-pressed", (id === "friends") === state.onlyFriends); }
   $("what").textContent = words.what;
   for (const id of ["mine", "theirs"]) { $(id + "Text").textContent = words[id]; if (Date.now() - held > 1500) { $(id).value = state[id]; $(id + "Value").textContent = state[id] + "%"; } }
+  for (const id of ["board", "clipsave", "clipstop"]) $(id).textContent = words[id];
+  drawClips();
   const box = $("programs");
   while (box.children.length > state.programs.length) box.lastChild.remove();
   state.programs.forEach((p, i) => {
@@ -77,6 +84,26 @@ function draw() {
     b.dataset.exe = p.exe; b.children[0].textContent = p.name; b.children[1].textContent = p.playing ? words.playing : ""; b.setAttribute("aria-checked", p.on);
   });
 }
+const faces = {}; // pictures already asked for, by clip and version
+function drawClips() {
+  const box = $("clips");
+  while (box.children.length > state.clips.length) box.lastChild.remove();
+  state.clips.forEach((c, i) => {
+    let b = box.children[i];
+    if (!b) { b = document.createElement("button"); b.append(document.createElement("b"), document.createElement("span")); b.onclick = () => act("clip", b.dataset.id); box.append(b); }
+    const face = c.picture ? c.id + "." + c.picture : "";
+    b.dataset.id = c.id; b.children[1].textContent = c.name; b.setAttribute("aria-pressed", c.playing);
+    if (face && !(face in faces)) { faces[face] = ""; loadFace(face, c.id); }
+    b.children[0].style.backgroundImage = faces[face] ? "url(" + faces[face] + ")" : ""; b.children[0].textContent = faces[face] ? "" : [...c.name.trim()][0] || "♪";
+  });
+}
+async function loadFace(face, id) {
+  try {
+    const r = await fetch("/do?a=picture&v=" + id, { method: "POST", headers: { "X-Key": key } });
+    faces[face] = (await r.json()).picture || ""; drawClips();
+  } catch (e) { delete faces[face]; }
+}
+$("clipsave").onclick = () => act("clipsave", 1); $("clipstop").onclick = () => act("clipstop", 1);
 $("live").onclick = () => state && act("live", state.live ? 0 : 1);
 $("everyone").onclick = () => act("who", "everyone"); $("friends").onclick = () => act("who", "friends");
 const waiting = {};

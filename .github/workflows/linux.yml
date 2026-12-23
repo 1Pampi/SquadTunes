@@ -1,7 +1,8 @@
 name: Linux
 on:
   push:
-    branches: [linux-app]
+    branches: [main, linux-app]
+    paths: ['linux/**', '.github/workflows/linux.yml']
 permissions:
   contents: read
 jobs:

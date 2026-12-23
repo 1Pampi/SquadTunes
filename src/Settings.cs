@@ -17,8 +17,10 @@ namespace SquadTunes
         public int X = int.MinValue, Y;
         public float MusicVolume = 0.5f;
         public bool OnlyFriends, Duck = true, Cue = true, English, AutoBroadcast, HideOnClose = true, TipShown, InStartMenu = true, KeepDevices = true, AutoConnect = true, Remote;
+        public float ClipVolume = 0.7f;
+        public int ClipWho; // 0 everyone, 1 only friends, 2 only the user
         public string[] Devices = new string[6];
-        // Order: broadcast, who hears, louder, quieter.
+        // Order: broadcast, who hears, louder, quieter, keep the last seconds, stop the clips.
         public readonly int[] Keys = DefaultKeys();
 
         readonly string file;
@@ -38,7 +40,8 @@ namespace SquadTunes
         {
             const System.Windows.Forms.Keys m = System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Alt;
             return new[] { (int)(m | System.Windows.Forms.Keys.Home), (int)(m | System.Windows.Forms.Keys.End),
-                (int)(m | System.Windows.Forms.Keys.PageUp), (int)(m | System.Windows.Forms.Keys.PageDown) };
+                (int)(m | System.Windows.Forms.Keys.PageUp), (int)(m | System.Windows.Forms.Keys.PageDown),
+                (int)(m | System.Windows.Forms.Keys.Insert), (int)(m | System.Windows.Forms.Keys.Back) };
         }
 
         public void Load()
@@ -61,6 +64,8 @@ namespace SquadTunes
             int x, y;
             if (map.TryGetValue("x", out v) && int.TryParse(v, out x) && map.TryGetValue("y", out v) && int.TryParse(v, out y)) { X = x; Y = y; }
             MusicVolume = Number(map, "music", MusicVolume, 1f);
+            ClipVolume = Number(map, "clips", ClipVolume, 1f);
+            ClipWho = (int)Number(map, "clipWho", ClipWho, 2f);
             OnlyFriends = Flag(map, "onlyFriends", OnlyFriends);
             Duck = Flag(map, "duck", Duck);
             Cue = Flag(map, "cue", Cue);
@@ -78,7 +83,7 @@ namespace SquadTunes
             for (int i = 0; i < Keys.Length; i++)
             {
                 int k;
-                if (map.TryGetValue("key" + i, out v) && int.TryParse(v, out k)) Keys[i] = k;
+                if (map.TryGetValue(KeyName(i), out v) && int.TryParse(v, out k)) Keys[i] = k;
             }
         }
 
@@ -86,12 +91,12 @@ namespace SquadTunes
         {
             var c = CultureInfo.InvariantCulture;
             var lines = new List<string> {
-                "program=" + Program, "targets=" + Targets, "micId=" + MicId, "music=" + MusicVolume.ToString(c),
+                "program=" + Program, "targets=" + Targets, "micId=" + MicId, "music=" + MusicVolume.ToString(c), "clips=" + ClipVolume.ToString(c), "clipWho=" + ClipWho,
                 "onlyFriends=" + OnlyFriends, "duck=" + Duck, "cue=" + Cue, "english=" + English,
                 "autoBroadcast=" + AutoBroadcast, "hideOnClose=" + HideOnClose, "tipShown=" + TipShown, "startMenu=" + InStartMenu, "keepDevices=" + KeepDevices, "autoConnect=" + AutoConnect, "known=" + Known, "remote=" + Remote, "remoteKey=" + RemoteKey };
             if (X != int.MinValue) { lines.Add("x=" + X); lines.Add("y=" + Y); }
             for (int i = 0; i < Devices.Length; i++) lines.Add("device" + i + "=" + Devices[i]);
-            for (int i = 0; i < Keys.Length; i++) lines.Add("key" + i + "=" + Keys[i]);
+            for (int i = 0; i < Keys.Length; i++) lines.Add(KeyName(i) + "=" + Keys[i]);
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
@@ -100,6 +105,9 @@ namespace SquadTunes
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
+
+        // Older versions used key4 for something else.
+        static string KeyName(int i) { return i < 4 ? "key" + i : "clipKey" + (i - 4); }
 
         static float Number(Dictionary<string, string> map, string key, float fallback, float max)
         {

@@ -3,7 +3,7 @@ rem Builds and runs every test. The device tests run side by side. "run-tests.cm
 setlocal
 cd /d "%~dp0"
 set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
-set ENGINE=src\Interop.cs src\Dsp.cs src\Programs.cs src\DefaultDevice.cs src\DeviceGuard.cs src\Settings.cs src\AppRoute.cs src\Routes.cs src\Games.cs src\MicLink.cs src\Engine.cs
+set ENGINE=src\Interop.cs src\Dsp.cs src\Programs.cs src\DefaultDevice.cs src\DeviceGuard.cs src\Settings.cs src\AppRoute.cs src\Routes.cs src\Games.cs src\MicLink.cs src\Clips.cs src\Engine.cs
 if not exist build mkdir build
 "%CSC%" /nologo /platform:x64 /out:build\probe.exe src\Interop.cs tests\Probe.cs || exit /b 1
 "%CSC%" /nologo /platform:x64 /codepage:65001 /out:build\tests.exe src\Dsp.cs src\Settings.cs src\Shortcuts.cs src\DeviceGuard.cs src\Games.cs tests\Tests.cs || exit /b 1
@@ -13,11 +13,13 @@ if not exist build mkdir build
 "%CSC%" /nologo /platform:x64 /codepage:65001 /out:build\mictest.exe %ENGINE% tests\MicTest.cs || exit /b 1
 for %%n in (levels recovery pair pair2 mic) do copy /y build\probe.exe build\tone-%%n.exe >nul
 "%CSC%" /nologo /platform:x64 /codepage:65001 /out:build\remote.exe src\Remote.cs src\Qr.cs tests\RemoteTest.cs || exit /b 1
+"%CSC%" /nologo /platform:x64 /codepage:65001 /r:System.Drawing.dll /out:build\cliptest.exe src\Dsp.cs src\Clips.cs src\MediaFile.cs tests\ClipTest.cs || exit /b 1
 "%CSC%" /nologo /platform:x64 /out:build\update.exe src\Updater.cs tests\UpdateTest.cs || exit /b 1
 "%CSC%" /nologo /out:build\setup-test.exe src\MicSetup.cs tests\SetupTest.cs || exit /b 1
 build\tests.exe || exit /b 1
 build\setup-test.exe || exit /b 1
 build\update.exe || exit /b 1
+build\cliptest.exe tests\clip.mp4 || exit /b 1
 build\remote.exe || exit /b 1
 set FAILED=0
 del build\levels.code build\pair.code build\route.code build\move.code 2>nul
