@@ -36,7 +36,7 @@ final class Engine {
     private var tap = AudioObjectID(0), joined = AudioObjectID(0), runner: AudioDeviceIOProcID?
     private var tapped: [AudioObjectID] = [], muted = false, microphone = ""
     var running: Bool { joined != 0 }
-    private var description = CATapDescription()
+    private var description = CATapDescription(), changes = 0
 
     init(friends: Device, programs: [String], onlyFriends: Bool, music: Float) {
         self.friends = friends
@@ -106,15 +106,28 @@ final class Engine {
         levels.pointee.width = Engine.width(now)
         if joined != 0 && mic.uid == microphone {
             if now == tapped && muted == onlyFriends { return }
+            let played = levels.pointee.musicPeak > 0.0005
             description.processes = now
             description.muteBehavior = onlyFriends ? .mutedWhenTapped : .unmuted
             var a = address(kAudioTapPropertyDescription), d = description
             let code = withUnsafeMutablePointer(to: &d) { AudioObjectSetPropertyData(tap, &a, 0, nil, UInt32(MemoryLayout<CATapDescription>.size), $0) }
-            if code == noErr { (tapped, muted) = (now, onlyFriends); return }
+            if code == noErr { (tapped, muted) = (now, onlyFriends); if played && !now.isEmpty { prove() }; return }
             print("The tap was not changed in place (error \(code)), starting again")
         }
         stop()
         try start(mic, now)
+    }
+
+    /// Once in a long while macOS accepts the change and gives only silence from then on. Then everything starts again, which takes a tenth of a second.
+    private func prove() {
+        changes += 1
+        let mine = changes
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let e = self, e.changes == mine, e.joined != 0, e.levels.pointee.musicPeak < 0.0005 else { return }
+            fputs("The music stopped after a change, starting again\n", stderr)
+            e.stop()
+            try? e.refresh()
+        }
     }
 
     private func start(_ mic: Device, _ processes: [AudioObjectID]) throws {

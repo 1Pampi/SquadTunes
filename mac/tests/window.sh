@@ -34,7 +34,7 @@ V=$(level friends "$STOPPED" 700); M=$(level friends "$STOPPED" 1000); E=$(level
 check "quitting in a call asks first" "$([ "$STAYS" = 1 ] && [ "$P5" = pressed ] && echo 1 || echo 0)" "$STAYS $P5"
 check "quitting after the call just quits" "$([ "$LEFT" = 0 ] && echo 1 || echo 0)" "$LEFT"
 # The picture for the instructions: pretend programs with well-known names, and clips with names.
-cp $W "$T/Music"; cp $W "$T/Discord"; pkill -x player; "$T/Music" tone "BlackHole 64ch" 1000 0.2 40 & "$T/Discord" rec "BlackHole 2ch" "$T/d.raw" 40 > /dev/null &
+cp $W "$T/Music"; cp $W "$T/Discord"; pkill -x player; "$T/Music" tone "BlackHole 64ch" 1000 0.2 110 & "$T/Discord" rec "BlackHole 2ch" "$T/d.raw" 110 > /dev/null &
 python3 - "$HOME/Library/Application Support/SquadTunes/board/board.json" <<'P'
 import json, os, sys
 if os.path.exists(sys.argv[1]):
@@ -44,10 +44,12 @@ if os.path.exists(sys.argv[1]):
 P
 defaults write io.github.1pampi.squadtunes programs -array Music; defaults write io.github.1pampi.squadtunes onlyFriends -bool false; defaults write io.github.1pampi.squadtunes clipWho -int 0; sleep 1
 start he; press "התחל שידור" > /dev/null; sleep 3; MOST=56000 picture hebrew; press "אפשרויות" > /dev/null; sleep 1; picture choices
+press "סגור" > /dev/null; sleep 1; LOST=0
+for i in $(seq 12); do [ $((i % 2)) = 1 ] && press "רק החברים" > /dev/null || press "כולם שומעים" > /dev/null; sleep 2.4; [[ "$(texts)" == *"שומעים אותך"* ]] || LOST=$((LOST + 1)); done
+check "changing who hears, again and again: the music goes on" "$([ "$LOST" = 0 ] && echo 1 || echo 0)" "lost $LOST of 12, repaired $(grep -c 'starting again' "$T/said.txt")"
 # Any size, as split screen makes it, and light or dark together with the Mac.
 size() { events -e "set size of window 1 to {$1, $2}" > /dev/null; sleep 1; events -e 'set s to size of window 1' -e 'return ((item 1 of s) as text) & " " & (item 2 of s)'; }
 mode() { osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1" 2>&1; sleep 3; picture mode > /dev/null; sips -z 1 1 -s format bmp "$T/mode.png" --out "$T/mode.bmp" > /dev/null; python3 -c "import struct,sys; b=open(sys.argv[1],'rb').read(); print(sum(b[struct.unpack('<I', b[10:14])[0]:][:3]) // 3)" "$T/mode.bmp"; }
-press "סגור" > /dev/null; sleep 1
 DARK=$(mode true); LIGHT=$(mode false); check "light and dark together with the Mac, at once" "$([ "$DARK" -lt 90 ] && [ "$LIGHT" -gt 170 ] && echo 1 || echo 0)" "dark $DARK light $LIGHT"
 HALF=$(size 430 700); HAS=$(texts); check "half a screen" "$([ "$HALF" = "430 700" ] && [[ "$HAS" == *"עצור שידור"* && "$HAS" == *"Music"* && "$HAS" == *"לוח צלילים"* ]] && echo 1 || echo 0)" "$HALF"; MOST=21000 picture half
 LEAST=$(size 100 100); check "never too small to use" "$([ "${LEAST% *}" = 400 ] && echo 1 || echo 0)" "$LEAST"
