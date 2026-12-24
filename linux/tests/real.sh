@@ -53,7 +53,7 @@ app --clip boom; HIT=$(now); sleep 3; app --keep; echo "keep: $?"; tell who frie
 MEMORY=$(cat $(pgrep -f 'squadtunes' | sed 's|.*|/proc/&/smaps_rollup|') 2>/dev/null | awk '/^Pss:/{s += $2} END{print int(s / 1024)}')
 kill -9 $APP; sleep 2; DEAD=$(now); pw-link -l > "$T/after"; LEFT=$(pw-dump | grep -c '"squadtunes-'); sleep 2
 # a pretend newer version, on this computer
-mkdir -p "$T/site/pack"; cp -r . "$T/site/pack/SquadTunes-linux"; sed -i 's/^VERSION, TRIAL = "1.8.0", [0-9]*/VERSION, TRIAL = "1.8.0", 99/' "$T/site/pack/SquadTunes-linux/squadtunes.py"
+mkdir -p "$T/site/pack"; cp -r . "$T/site/pack/SquadTunes-linux"; sed -i 's/^\(VERSION, TRIAL = "[^"]*"\), [0-9]*/\1, 99/' "$T/site/pack/SquadTunes-linux/squadtunes.py"
 tar -czf "$T/site/99.tar.gz" -C "$T/site/pack" SquadTunes-linux
 echo "[{\"tag_name\": \"linux-trial-99\", \"draft\": false, \"assets\": [{\"name\": \"SquadTunes-linux.tar.gz\", \"digest\": \"sha256:$(sha256sum "$T/site/99.tar.gz" | cut -d' ' -f1)\"}]}]" > "$T/site/list"
 python3 -m http.server 8099 --bind 127.0.0.1 -d "$T/site" > /dev/null 2>&1 &
@@ -93,7 +93,7 @@ check "what friends hear: played to me, and not to them again" "$(($(near "$S" 0
 M=$(d "$TALK" 0 1.5 1000); S=$(d "$HUSH" 1.5 1.2 1000)
 check "speaking: the music steps back, and returns" "$(($(near "$M" 0.02475) * $(near "$S" 0.0707)))" "speaking $M quiet $S"
 M=$(d "$NEW" 0 1.5 1000)
-check "update: the new version goes on sharing, in the same window" "$([ "$U1" = "3 found True" ] && [ "$U2" = "99  True" ] && [ "$P0" = "$P1" ] && [ "$(near "$M" 0.0707)" = 1 ] && echo 1 || echo 0)" "$U1 / $U2 / friends $M"
+check "update: the new version goes on sharing, in the same window" "$([ "$U1" = "$(python3 -c "import squadtunes; print(squadtunes.TRIAL)") found True" ] && [ "$U2" = "99  True" ] && [ "$P0" = "$P1" ] && [ "$(near "$M" 0.0707)" = 1 ] && echo 1 || echo 0)" "$U1 / $U2 / friends $M"
 M=$(d "$CLOSED" 0 1.5 1000); S=$(e "$CLOSED" 0 1.5 1000)
 check "closed: everything is as before" "$([ "$LEFT2" = 0 ] && [ "$QUIT" = 0 ] && [ "$(over 0.001 "$M")" = 1 ] && [ "$(near "$S" "$S0")" = 1 ] && echo 1 || echo 0)" "friends $M me $S left $LEFT2 code $QUIT"
 echo "COST with speech: $(awk -v a="$C2" -v b="$C3" -v h="$(getconf CLK_TCK)" 'BEGIN{print (b - a) / h / 2 * 100}')% of one core"
