@@ -25,6 +25,7 @@ struct Levels {
     let rate: Float
     let heard: UnsafeMutablePointer<Float>, heardSize: Int // a few seconds of exactly what friends get, only when the user asks
     var heardAt: Int
+    var next = 0.0, skips = 0, lost = 0.0 // sound that the machine did not give in time
 }
 
 @available(macOS 14.4, *)
@@ -135,7 +136,10 @@ final class Engine {
         try must(AudioHardwareCreateAggregateDevice(parts as CFDictionary, &joined), "The devices can't be joined")
         // The sound comes in this order: what the virtual microphone itself hears, the real microphone, the programs.
         let first = friends.inputs, levels = self.levels
-        try must(AudioDeviceCreateIOProcIDWithBlock(&runner, joined, nil) { _, input, _, output, _ in
+        try must(AudioDeviceCreateIOProcIDWithBlock(&runner, joined, nil) { _, input, _, output, time in
+            let t = time.pointee.mSampleTime, b = output.pointee.mBuffers
+            if levels.pointee.next > 0 && t != levels.pointee.next { levels.pointee.skips += 1; levels.pointee.lost += t - levels.pointee.next }
+            levels.pointee.next = t + Double(b.mDataByteSize / 4 / max(1, b.mNumberChannels))
             Engine.mix(UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)), first, UnsafeMutableAudioBufferListPointer(output), levels)
         }, "The sound can't be read")
         try must(AudioDeviceStart(joined, runner), "The sound did not start")

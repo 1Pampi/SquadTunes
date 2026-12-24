@@ -30,17 +30,22 @@ case "press": // process, the button's whole name
 case "tone": // device frequency loudness seconds
     let d = device(a[2]), step = 2 * Double.pi * Double(a[3])! / d.rate, loud = Double(a[4])!
     let at = UnsafeMutablePointer<Double>.allocate(capacity: 1); at.pointee = 0
-    run(d) { _, _, _, output, _ in
+    let skip = UnsafeMutablePointer<(next: Double, times: Int, lost: Double)>.allocate(capacity: 1); skip.pointee = (0, 0, 0)
+    run(d) { _, _, _, output, time in
+        let t = time.pointee.mSampleTime, n = Double(output.pointee.mBuffers.mDataByteSize / 4 / max(1, output.pointee.mBuffers.mNumberChannels))
+        if skip.pointee.next > 0 && t != skip.pointee.next { skip.pointee.times += 1; skip.pointee.lost += t - skip.pointee.next }
+        skip.pointee.next = t + n
         for b in UnsafeMutableAudioBufferListPointer(output) {
             guard let m = b.mData?.assumingMemoryBound(to: Float.self) else { continue }
             let wide = Int(b.mNumberChannels)
             for f in 0..<Int(b.mDataByteSize) / 4 / wide { let v = Float(sin(at.pointee) * loud); at.pointee += step; for c in 0..<wide { m[f * wide + c] = c < 2 ? v : 0 } }
         }
     }
-    sleep(UInt32(a[5])!); exit(0)
+    sleep(UInt32(a[5])!); print("skips: tone \(a[3]) \(skip.pointee.times) times, \(Int(skip.pointee.lost)) samples"); exit(0)
 case "rec": // device file seconds. Beside it file.at: when the first sample came, because a busy machine starts late. A lost part stays silent and moves nothing.
     let d = device(a[2]), most = Int(d.rate * Double(a[4])!), m = UnsafeMutablePointer<Float>.allocate(capacity: most), n = UnsafeMutablePointer<Int>.allocate(capacity: 1)
     let begun = UnsafeMutablePointer<(wall: Double, sample: Double)>.allocate(capacity: 1)
+    let skip = UnsafeMutablePointer<(times: Int, lost: Int)>.allocate(capacity: 1); skip.pointee = (0, 0)
     n.pointee = 0; begun.pointee = (0, 0); m.initialize(repeating: 0, count: most)
     run(d) { _, input, time, _, _ in
         let b = input.pointee.mBuffers, wide = Int(b.mNumberChannels)
@@ -48,6 +53,7 @@ case "rec": // device file seconds. Beside it file.at: when the first sample cam
         let frames = Int(b.mDataByteSize) / 4 / wide
         if begun.pointee.wall == 0 { begun.pointee = (Date().timeIntervalSince1970 - Double(frames) / d.rate, time.pointee.mSampleTime) }
         let at = Int(time.pointee.mSampleTime - begun.pointee.sample)
+        if at != n.pointee && n.pointee > 0 && n.pointee < most { skip.pointee.times += 1; skip.pointee.lost += at - n.pointee }
         for f in 0..<frames where at + f >= 0 && at + f < most { m[at + f] = s[f * wide] }
         n.pointee = min(most, max(n.pointee, at + frames))
     }
@@ -55,7 +61,7 @@ case "rec": // device file seconds. Beside it file.at: when the first sample cam
     try! String(begun.pointee.wall).write(toFile: a[3] + ".at", atomically: true, encoding: .utf8)
     let end = Date().addingTimeInterval(Double(a[4])! + 3)
     while n.pointee < most && Date() < end { usleep(20000) }
-    try! Data(bytes: m, count: n.pointee * 4).write(to: URL(fileURLWithPath: a[3])); print("recorded \(n.pointee) at \(d.rate)"); exit(0)
+    try! Data(bytes: m, count: n.pointee * 4).write(to: URL(fileURLWithPath: a[3])); print("recorded \(n.pointee) at \(d.rate), skips: \(d.name) \(skip.pointee.times) times, \(skip.pointee.lost) samples"); exit(0)
 case "level": // file start seconds frequency -> how loud this tone is (its peak)
     let data = try! Data(contentsOf: URL(fileURLWithPath: a[2])), rate = 48000.0, from = Int(Double(a[3])! * rate), count = Int(Double(a[4])! * rate), w = 2 * Double.pi * Double(a[5])! / rate
     data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
@@ -64,6 +70,21 @@ case "level": // file start seconds frequency -> how loud this tone is (its peak
         var x = 0.0, y = 0.0, sum = 0.0
         for i in 0..<count { let hann = 0.5 - 0.5 * cos(2 * Double.pi * Double(i) / Double(count)), v = Double(s[from + i]) * hann; x += v * cos(w * Double(i)); y += v * sin(w * Double(i)); sum += hann }
         print(String(format: "%.5f", 2 * (x * x + y * y).squareRoot() / sum))
+    }
+case "shape": // file start seconds frequency -> is the tone weaker all the time, or cut? In parts of 10 ms, where 700, 1000 and 1500 Hz do not disturb each other
+    let data = try! Data(contentsOf: URL(fileURLWithPath: a[2])), from = Int(Double(a[3])! * 48000), parts = Int(Double(a[4])! * 100), w = 2 * Double.pi * Double(a[5])! / 48000
+    data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+        let s = raw.bindMemory(to: Float.self)
+        guard from >= 0, from + parts * 480 <= s.count else { print("nan"); return }
+        var loud: [Double] = [], turn: [Double] = []
+        for p in 0..<parts {
+            var x = 0.0, y = 0.0
+            for i in 0..<480 { let v = Double(s[from + p * 480 + i]); x += v * cos(w * Double(i)); y += v * sin(w * Double(i)) }
+            loud.append((x * x + y * y).squareRoot() / 240); turn.append(atan2(y, x))
+        }
+        let usual = loud.sorted()[parts / 2], weak = loud.filter { $0 < usual * 0.9 }.count, silent = loud.filter { $0 < usual * 0.05 }.count
+        let jumps = (1..<parts).filter { abs(remainder(turn[$0] - turn[$0 - 1], 2 * Double.pi)) > 0.1 && loud[$0] > usual * 0.9 && loud[$0 - 1] > usual * 0.9 }.count
+        print(String(format: "usual %.5f, of %d parts: %d weak, %d silent, %d jumps", usual, parts, weak, silent, jumps))
     }
 case "usual": // input device, output device
     for (name, selector) in [(a[2], kAudioHardwarePropertyDefaultInputDevice), (a[3], kAudioHardwarePropertyDefaultOutputDevice)] {

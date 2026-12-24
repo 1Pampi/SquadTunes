@@ -6,7 +6,7 @@ import sys
 name, path = sys.argv[1:]
 if path.endswith(".txt"):
     with open(path, errors="replace") as f:
-        lines = [l[:300] for l in f if re.search("PASS|FAIL|started|tap was|COST|error|^==|buttons|picture|Trace|rash", l)]
+        lines = [l[:300] for l in f if re.search("PASS|FAIL|started|tap was|COST|error|^==|buttons|picture|Trace|rash|skips|shape", l)]
     text = "".join(lines)[:15000].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
     start = ""
 else:

@@ -30,3 +30,17 @@ jobs:
       - name: Picture options
         if: always() && matrix.os == 'macos-15'
         run: python3 mac/tests/report.py options mac/build/options.jpg
+  weak:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Where does the sound get weaker?
+        run: |
+          bash mac/tests/machine.sh weak > out.txt 2>&1 || true
+          cat out.txt
+          python3 mac/tests/report.py weak out.txt
