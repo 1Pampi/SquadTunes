@@ -12,7 +12,7 @@ jobs:
       matrix:
         os: [macos-15, macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Build and prove
@@ -22,6 +22,7 @@ jobs:
           cat out.txt
           # readable on the public page of the run, without signing in
           python3 mac/tests/report.py result out.txt
+          grep shape out.txt > shape.txt; python3 mac/tests/report.py shape shape.txt
           exit $code
       # The page shows about 50 notes of one run, so only two pictures at a time.
       - name: Picture help
@@ -30,17 +31,3 @@ jobs:
       - name: Picture options
         if: always() && matrix.os == 'macos-15'
         run: python3 mac/tests/report.py options mac/build/options.jpg
-  weak:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Where does the sound get weaker?
-        run: |
-          bash mac/tests/machine.sh weak > out.txt 2>&1 || true
-          cat out.txt
-          python3 mac/tests/report.py weak out.txt

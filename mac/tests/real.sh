@@ -10,7 +10,7 @@ check() { if [ "$2" = 1 ]; then echo "PASS $1  [$3]"; else echo "FAIL $1  [$3]";
 near() { awk -v a="$1" -v b="$2" 'BEGIN{print (a + 0 == a && b > 0 && a / b > 0.9 && a / b < 1.1) ? 1 : 0}'; }
 none() { awk -v a="$1" 'BEGIN{print (a + 0 == a && a < 0.002) ? 1 : 0}'; }
 now() { perl -MTime::HiRes=time -e 'print time'; }
-d() { $W level "$T/friends.raw" "$(echo "$1 - $(cat "$T/friends.raw.at") + $2" | bc)" "$3" "$4"; }
+d() { $W level "$T/friends.raw" "$(echo "$1 - $(cat "$T/friends.raw.at") + $2" | bc)" "$3" "$4" ${5:-}; }
 e() { $W level "$T/ears.raw" "$(echo "$1 - $(cat "$T/ears.raw.at") + $2" | bc)" "$3" "$4"; }
 sw_vers -productVersion; cp $W "$T/player"; cp $W "$T/second"
 $W usual "BlackHole 16ch" "$EARS"
@@ -31,7 +31,7 @@ check "sharing: the voice arrives unchanged" "$(near "$V" 0.1)" "$V"
 check "sharing: the music arrives at the chosen volume" "$(near "$M" 0.1)" "$M"
 check "sharing: I hear the same" "$(near "$S" "$S0")" "$S"
 M=$(d "$SECOND" 0 1.5 1500); check "a program that opens later is heard" "$(near "$M" 0.1)" "$M"
-V=$(d "$JOIN" 0 3 700); check "and the voice did not stop for it" "$(near "$V" 0.1)" "$V"
+V=$(d "$JOIN" 0 3 700 0.15); check "and the voice did not stop for it" "$(near "$V" 0.1)" "$V"
 S=$(e "$DEAD" 0 1.5 1000); V=$(d "$DEAD" 0 1.5 700); check "killed: I hear the music as usual, friends hear silence" "$(($(near "$S" "$S0") * $(none "$V")))" "me $S friends' voice $V"
 M=$(d "$ONLY" 0 2 1000); V=$(d "$ONLY" 0 2 700); S=$(e "$ONLY" 0 2 1000)
 check "only friends: they hear, I do not" "$(($(near "$M" 0.1) * $(near "$V" 0.1) * $(none "$S")))" "friends $M voice $V me $S"

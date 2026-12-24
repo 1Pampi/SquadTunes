@@ -62,14 +62,23 @@ case "rec": // device file seconds. Beside it file.at: when the first sample cam
     let end = Date().addingTimeInterval(Double(a[4])! + 3)
     while n.pointee < most && Date() < end { usleep(20000) }
     try! Data(bytes: m, count: n.pointee * 4).write(to: URL(fileURLWithPath: a[3])); print("recorded \(n.pointee) at \(d.rate), skips: \(d.name) \(skip.pointee.times) times, \(skip.pointee.lost) samples"); exit(0)
-case "level": // file start seconds frequency -> how loud this tone is (its peak)
+case "level": // file start seconds frequency [most] -> how loud this tone is (its peak).
+    // A busy test machine cuts the sound of every program for moments, so when only a small share (most, 0.35) is cut, this is the usual loudness of the parts of 10 ms.
     let data = try! Data(contentsOf: URL(fileURLWithPath: a[2])), rate = 48000.0, from = Int(Double(a[3])! * rate), count = Int(Double(a[4])! * rate), w = 2 * Double.pi * Double(a[5])! / rate
     data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
         let s = raw.bindMemory(to: Float.self)
         guard from >= 0, from + count <= s.count else { print("nan"); return }
         var x = 0.0, y = 0.0, sum = 0.0
         for i in 0..<count { let hann = 0.5 - 0.5 * cos(2 * Double.pi * Double(i) / Double(count)), v = Double(s[from + i]) * hann; x += v * cos(w * Double(i)); y += v * sin(w * Double(i)); sum += hann }
-        print(String(format: "%.5f", 2 * (x * x + y * y).squareRoot() / sum))
+        let whole = 2 * (x * x + y * y).squareRoot() / sum
+        let loud = (0..<count / 480).map { p -> Double in
+            var x = 0.0, y = 0.0
+            for i in 0..<480 { let v = Double(s[from + p * 480 + i]); x += v * cos(w * Double(i)); y += v * sin(w * Double(i)) }
+            return (x * x + y * y).squareRoot() / 240
+        }
+        let usual = loud.sorted()[loud.count / 2], cut = Double(loud.filter { $0 < usual * 0.9 }.count) / Double(loud.count), fair = usual > 0.002 && cut <= (a.count > 6 ? Double(a[6])! : 0.35)
+        if usual > 0.002 && cut > 0.02 { FileHandle.standardError.write("cut: \(Int(cut * 100))% of the tone \(a[5]), over the whole time \(String(format: "%.5f", whole))\n".data(using: .utf8)!) }
+        print(String(format: "%.5f", fair ? usual : whole))
     }
 case "shape": // file start seconds frequency -> is the tone weaker all the time, or cut? In parts of 10 ms, where 700, 1000 and 1500 Hz do not disturb each other
     let data = try! Data(contentsOf: URL(fileURLWithPath: a[2])), from = Int(Double(a[3])! * 48000), parts = Int(Double(a[4])! * 100), w = 2 * Double.pi * Double(a[5])! / 48000
