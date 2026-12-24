@@ -22,7 +22,7 @@ start en; sleep 2; ASKS=$(texts); check "the window works while macOS asks about
 [ -n "$ASKS" ] || { sample "$(pgrep -x SquadTunes | head -1)" 1 -file "$T/sample.txt" > /dev/null 2>&1; grep -A45 "com.apple.main-thread" "$T/sample.txt" | cut -c1-200 | sed 's/^/error? waits: /' | tail -32; }
 pkill -9 -x SquadTunes; sudo killall UserNotificationCenter 2> /dev/null; one "$APP"
 for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do for s in kTCCServiceMicrophone kTCCServiceAudioCapture; do
-  sudo sqlite3 "$db" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) values ('$s', 'io.github.1pampi.squadtunes', 0, 2, 4, 1, 0, 'UNUSED', 0);"
+  sudo sqlite3 -cmd ".timeout 8000" "$db" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) values ('$s', 'io.github.1pampi.squadtunes', 0, 2, 4, 1, 0, 'UNUSED', 0);"
 done; done; sudo killall tccd; sleep 2
 start en; OLD=$(number)
 $W rec "BlackHole 2ch" "$T/friends.raw" 45 & R1=$!; $W rec "BlackHole 64ch" "$T/ears.raw" 45 & R2=$!; recording
