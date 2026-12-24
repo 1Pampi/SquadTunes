@@ -24,7 +24,7 @@ picture() {
   set -- "$1" $(events -e 'set p to position of window 1' -e 'set s to size of window 1' -e 'return ((item 1 of p) as text) & " " & (item 2 of p) & " " & (item 1 of s) & " " & (item 2 of s)')
   sudo killall UserNotificationCenter 2> /dev/null; sleep 0.5 # a question of the system must not hide the window
   screencapture -x -R "$2,$3,$4,$5" "$T/$1.png"
-  for q in "900 70" "900 50" "900 35" "800 35" "700 35" "600 35"; do sips -Z ${q% *} -s format jpeg -s formatOptions ${q#* } "$T/$1.png" --out "build/$1.jpg" > /dev/null; [ "$(stat -f %z "build/$1.jpg")" -lt 28000 ] && break; done
+  for q in "900 70" "900 50" "900 35" "800 35" "700 35" "600 35"; do sips -Z ${q% *} -s format jpeg -s formatOptions ${q#* } "$T/$1.png" --out "build/$1.jpg" > /dev/null; [ "$(stat -f %z "build/$1.jpg")" -lt "${MOST:-28000}" ] && break; done
   echo "picture $1: window $2 $3 $4 $5, $(stat -f %z "build/$1.jpg") bytes"
 }
 start() { open -n --stderr "$T/said.txt" $APP --args -language "$1"; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; [ "$(events -e 'return count of windows')" = 1 ] && break; done; sleep 1; }

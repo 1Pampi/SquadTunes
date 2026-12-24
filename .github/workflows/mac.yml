@@ -24,9 +24,9 @@ jobs:
           python3 mac/tests/report.py result out.txt
           exit $code
       # The page shows about 50 notes of one run, so only two pictures at a time.
-      - name: Picture help
+      - name: Picture hebrew
         if: always() && matrix.os == 'macos-15'
-        run: python3 mac/tests/report.py help mac/build/help.jpg
+        run: python3 mac/tests/report.py hebrew mac/build/hebrew.jpg
       - name: Picture options
         if: always() && matrix.os == 'macos-15'
         run: python3 mac/tests/report.py options mac/build/options.jpg
