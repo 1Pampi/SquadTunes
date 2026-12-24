@@ -2,7 +2,7 @@
 # Shortcuts, speech, "what do friends hear?", and updating from pretend releases on this machine. Only for a temporary test machine.
 set -u
 [ "${CI:-}" = true ] || { echo "Only for a temporary test machine."; exit 1; }
-cd "$(dirname "$0")/.."; T=$(mktemp -d); W=$PWD/build/tool/tool; FAILED=0; mkdir "$T/apps"; ditto build/SquadTunes.app "$T/apps/SquadTunes.app"; APP=$T/apps/SquadTunes.app
+cd "$(dirname "$0")/.."; T=$(mktemp -d); W=$PWD/build/tool/tool; FAILED=0; APP=$PWD/build/apps/SquadTunes.app; mkdir -p build/apps; ditto build/SquadTunes.app "$APP"
 . tests/common.sh
 echo "== more"
 D="defaults write io.github.1pampi.squadtunes"; $D programs -array player; $D volume -float 0.5; $D onlyFriends -bool false; $D mine -float 1; $D remote -bool false; $D duck -bool true; $D clipWho -int 0

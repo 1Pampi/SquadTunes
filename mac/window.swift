@@ -268,6 +268,8 @@ extension Color {
         let all = Program.all, hearing = all.filter { $0.listens(to: friends) }
         listeners = Array(Set(hearing.map(\.name))).sorted()
         let list = programs(all, except: Set(listeners))
+        // Opening the sound before the answer would freeze the window until the user answers.
+        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { engine?.stop(); return show(.nothing, say("אשר למק את השימוש במיקרופון", "Allow the microphone when macOS asks"), false, list) }
         if AVCaptureDevice.authorizationStatus(for: .audio) == .denied { engine?.stop(); return show(.microphone, "", false, list) }
         engine!.programs = sharing ? chosen.filter { !listeners.contains($0) } : []
         engine!.onlyFriends = onlyFriends

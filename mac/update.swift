@@ -9,7 +9,7 @@ import CryptoKit
     private(set) var found = (number: 0, print: "")
     var inCall: () -> Bool = { false }, sharing: () -> Bool = { false }, close: () -> Void = {}
     static let mine = Int(fact("CFBundleVersion")) ?? 0
-    private static let name = "SquadTunes-mac.zip", most = 60 << 20
+    private nonisolated static let name = "SquadTunes-mac.zip", most = 60 << 20
 
     private static func fact(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
 
@@ -44,7 +44,8 @@ import CryptoKit
     }
 
     private func check() async throws {
-        found = try Updater.newest(await Updater.get(Updater.fact("SquadTunesReleases")))
+        let list = try await Updater.get(Updater.fact("SquadTunesReleases"))
+        found = try Updater.newest(list)
         phase = ready ? .found : .newest
     }
 

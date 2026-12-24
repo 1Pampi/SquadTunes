@@ -17,7 +17,7 @@ hears() { # is there a permission to listen? 700 Hz goes into the pretend microp
 hears
 # The programs that started this script, because the system asks about them and not about the script.
 P=$$; WHO=/usr/libexec/sshd-keygen-wrapper; while [ "$P" -gt 1 ]; do WHO="$WHO $(ps -o comm= -p "$P" | tr ' ' '?')"; P=$(ps -o ppid= -p "$P" | tr -d ' '); done
-WHO="$WHO $PWD/$T $PWD/mac/build/SquadTunes.app/Contents/MacOS/SquadTunes"
+WHO="$WHO $PWD/$T $PWD/mac/build/SquadTunes.app/Contents/MacOS/SquadTunes $PWD/mac/build/apps/SquadTunes.app/Contents/MacOS/SquadTunes"
 for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
   for w in $WHO; do case $w in /*) for s in kTCCServiceMicrophone kTCCServiceAudioCapture kTCCServiceAccessibility; do
     sudo sqlite3 "$db" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) values ('$s', '$w', 1, 2, 4, 1, 0, 'UNUSED', 0);"
