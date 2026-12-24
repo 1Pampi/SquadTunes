@@ -22,7 +22,6 @@ jobs:
           cat out.txt
           # readable on the public page of the run, without signing in
           python3 mac/tests/report.py result out.txt
-          grep shape out.txt > shape.txt; python3 mac/tests/report.py shape shape.txt
           exit $code
       # The page shows about 50 notes of one run, so only two pictures at a time.
       - name: Picture help

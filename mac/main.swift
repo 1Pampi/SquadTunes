@@ -38,9 +38,4 @@ for s in [SIGINT, SIGTERM] {
     e.resume()
     ends.append(e)
 }
-let watch = DispatchSource.makeTimerSource(queue: .main)
-var said = 0
-watch.schedule(deadline: .now() + 1, repeating: 1)
-watch.setEventHandler { let l = engine.levels.pointee; if l.skips != said { said = l.skips; print("skips: the app \(l.skips) times, \(Int(l.lost)) samples, after \(Int(Date().timeIntervalSince(began))) seconds") } }
-watch.resume()
 dispatchMain()

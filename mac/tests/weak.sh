@@ -19,4 +19,4 @@ busy $((CORES * 3)); sleep 2; OVER=$(now); sleep 11; L3=$(sysctl -n vm.loadavg);
 wait $R1 $R2 $R3; sleep 5
 echo "shape: load $L1 $L2 $L3"
 all "$CALM" calm; all "$FULL" busy; all "$OVER" "four times too busy"
-cat "$T"/[1-5].log; grep skips "$T/app.log" | tail -3
+cat "$T"/[1-5].log

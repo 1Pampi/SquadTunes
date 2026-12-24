@@ -11,7 +11,7 @@ python3 - "$T/beep.wav" <<'P'
 import math, struct, sys, wave
 with wave.open(sys.argv[1], "wb") as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
-    w.writeframes(b"".join(struct.pack("<hh", *[int(6553 * math.sin(2 * math.pi * 880 * i / 44100))] * 2) for i in range(4 * 44100)))
+    w.writeframes(b"".join(struct.pack("<hh", *[int(6553 * math.sin(2 * math.pi * 900 * i / 44100))] * 2) for i in range(4 * 44100)))
 P
 afconvert -f m4af -d aac "$T/beep.wav" "$T/beep.m4a"
 cp $W "$T/player"; $W usual "BlackHole 16ch" "BlackHole 64ch"
@@ -33,13 +33,13 @@ CHROME=$!; sleep 4; SAVED=$(ask clipsave)
 ask mine 30 > /dev/null; sleep 2; QUIET=$(now); sleep 2; ask mine 100 > /dev/null; sleep 1.5; FULL=$(now); sleep 2; ask mine 30 > /dev/null; sleep 2; ask live 0 > /dev/null; sleep 1; OFF=$(now); sleep 2
 wait $R1 $R2; sleep 1; kill $CHROME 2> /dev/null; sips -s format jpeg -s formatOptions 30 -Z 800 "$T/phone.png" --out build/phone.jpg > /dev/null
 echo "buttons: $P1, $P2, $P3, $P4, $P5"
-F=$(level friends "$BOTH" 880); E=$(level ears "$BOTH" 880); V=$(level friends "$BOTH" 700)
+F=$(level friends "$BOTH" 900); E=$(level ears "$BOTH" 900); V=$(level friends "$BOTH" 700)
 check "a clip for everyone: friends and I hear it, next to the voice" "$(($(near "$F" 0.127) * $(near "$E" 0.127) * $(near "$V" 0.1)))" "friends $F me $E voice $V"
-F=$(level friends "$THEM" 880); E=$(level ears "$THEM" 880); check "a clip for friends only" "$(($(near "$F" 0.127) * $(none "$E")))" "friends $F me $E"
-F=$(level friends "$STOP" 880); check "stop all" "$(none "$F")" "$F"
+F=$(level friends "$THEM" 900); E=$(level ears "$THEM" 900); check "a clip for friends only" "$(($(near "$F" 0.127) * $(none "$E")))" "friends $F me $E"
+F=$(level friends "$STOP" 900); check "stop all" "$(none "$F")" "$F"
 check "phone: needs the key and this address, and has no other commands" "$([ "$CODES" = "200 403 403 403 413 400 400 000" ] && echo 1 || echo 0)" "$CODES"
 M=$(level friends "$SHARE" 1000); check "phone: starts the sharing" "$(near "$M" 0.1)" "$M"
-F=$(level friends "$PHONE" 880); check "phone: plays a clip, and knows that friends hear" "$(($(near "$F" 0.127) * $(echo "$SAYS" | grep -c '"status":"sending"')))" "$F $(echo "$SAYS" | cut -c1-200)"
+F=$(level friends "$PHONE" 900); check "phone: plays a clip, and knows that friends hear" "$(($(near "$F" 0.127) * $(echo "$SAYS" | grep -c '"status":"sending"')))" "$F $(echo "$SAYS" | cut -c1-200)"
 sleep 1; COUNT=$(python3 -c "import json, sys; b = json.load(open(sys.argv[1])); print(len(b), b[-1]['seconds'] > 3)" "$KEPT")
 check "phone: keeps the last seconds as a clip" "$([ "$COUNT" = "2 True" ] && echo 1 || echo 0)" "$COUNT"
 F=$(level friends "$QUIET" 1000); E=$(level ears "$QUIET" 1000); V=$(level friends "$QUIET" 700); check "my own volume: weaker for me, the same for friends" "$(($(near "$F" 0.1) * $(near "$E" 0.06) * $(near "$V" 0.1)))" "friends $F me $E voice $V"

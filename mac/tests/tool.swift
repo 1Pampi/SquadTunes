@@ -63,7 +63,7 @@ case "rec": // device file seconds. Beside it file.at: when the first sample cam
     while n.pointee < most && Date() < end { usleep(20000) }
     try! Data(bytes: m, count: n.pointee * 4).write(to: URL(fileURLWithPath: a[3])); print("recorded \(n.pointee) at \(d.rate), skips: \(d.name) \(skip.pointee.times) times, \(skip.pointee.lost) samples"); exit(0)
 case "level": // file start seconds frequency [most] -> how loud this tone is (its peak).
-    // A busy test machine cuts the sound of every program for moments, so when only a small share (most, 0.35) is cut, this is the usual loudness of the parts of 10 ms.
+    // A busy test machine cuts the sound of every program for moments, so when only a small share (most, 0.35) is cut, this is the usual loudness of the parts of 10 ms. Tones must be whole hundreds.
     let data = try! Data(contentsOf: URL(fileURLWithPath: a[2])), rate = 48000.0, from = Int(Double(a[3])! * rate), count = Int(Double(a[4])! * rate), w = 2 * Double.pi * Double(a[5])! / rate
     data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
         let s = raw.bindMemory(to: Float.self)
