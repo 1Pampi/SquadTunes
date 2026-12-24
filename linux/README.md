@@ -11,7 +11,7 @@
 - Python 3.9 ומעלה (כבר מותקן כמעט תמיד) ודפדפן.
 
 ## התקנה
-הורד את [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-2/SquadTunes-linux.tar.gz), חלץ אותו, פתח מסוף בתיקייה שנוצרה והרץ:
+הורד את [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-3/SquadTunes-linux.tar.gz), חלץ אותו, פתח מסוף בתיקייה שנוצרה והרץ:
 
 ```
 python3 squadtunes.py --install
@@ -26,7 +26,11 @@ SquadTunes תופיע בתפריט התוכנות. לא צריך סיסמה. ל�
 
 המוזיקה נחלשת לבד כשאתה מדבר (אפשר לכבות בהגדרות). יש גם "רק החברים", עוצמה נפרדת לך ולהם, לוח צלילים עם תמונות, שמירת 30 השניות האחרונות ושלט מהטלפון.
 
-סגירת החלון לא עוצרת את השידור. ליציאה: הגדרות, ואז "לצאת".
+"איך משתמשים?" מראה בזמן אמת איזה שלב חסר. "מה החברים שומעים?" מקליט חמש שניות ומשמיע לך בדיוק את מה שעובר אליהם. ההקלטה לא נשמרת.
+
+סגירת החלון לא עוצרת את השידור. ליציאה: הגדרות, ואז "לצאת". בהגדרות אפשר גם לפתוח את SquadTunes יחד עם המחשב, ולהתחיל לשדר לבד.
+
+**עדכון:** הגדרות, ואז "בדיקת עדכון". האפליקציה מורידה את הגרסה מכאן, בודקת שהקובץ זהה למה שפורסם, ונפתחת מחדש באותו חלון. היא מתחברת לאינטרנט רק כשלוחצים על הכפתור.
 
 ## מקשי קיצור
 בהגדרות המקלדת של המחשב הוסף קיצור מותאם אישית עם אחת הפקודות:
@@ -34,12 +38,16 @@ SquadTunes תופיע בתפריט התוכנות. לא צריך סיסמה. ל�
 | פקודה | מה היא עושה |
 |---|---|
 | `squadtunes --toggle` | מתחילה או עוצרת שידור |
+| `squadtunes --who` | מחליפה בין "כולם שומעים" ל"רק החברים" |
+| `squadtunes --louder` או `--quieter` | מוזיקה חזקה או חלשה יותר אצל החברים |
 | `squadtunes --clip 1` | מנגנת או עוצרת קטע, לפי מספר או שם |
 | `squadtunes --stop` | עוצרת את כל הקטעים |
 | `squadtunes --keep` | שומרת את 30 השניות האחרונות |
 
 ## מה עוד אין
-עדכון מתוך האפליקציה, ושירים מהטלפון בבלוטות'.
+- סמל ליד השעון. הנקודה בכותרת החלון אומרת שהחברים שומעים.
+- בחירת קיצורים מתוך האפליקציה: בלינוקס עושים את זה בהגדרות המקלדת.
+- טלפון שמנגן דרך המחשב בבלוטות' אמור להופיע ברשימת התוכנות, אבל זה עוד לא נוסה עם טלפון אמיתי.
 
 </div>
 
@@ -53,15 +61,19 @@ Friends in Discord, CS2 and any other call hear your music next to your voice, o
 
 **Needs:** PipeWire 0.3.65 or newer (Ubuntu 23.04, Debian 12, Fedora 38 and later), Python 3.9 or newer, and a browser.
 
-**Install:** download [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-2/SquadTunes-linux.tar.gz), unpack it, open a terminal in its folder and run `python3 squadtunes.py --install`. No password is needed. To remove it: `squadtunes --uninstall`.
+**Install:** download [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-3/SquadTunes-linux.tar.gz), unpack it, open a terminal in its folder and run `python3 squadtunes.py --install`. No password is needed. To remove it: `squadtunes --uninstall`.
 
 **Use:** play something and choose it under "What will friends hear?", join a call, and press "Start sharing". Discord and games appear by themselves; browsers and recorders are off until you turn them on. Closing the window does not stop sharing: quit from the settings.
 
-**Shortcut keys:** add a custom shortcut in your system's keyboard settings with `squadtunes --toggle`, `--clip 1`, `--stop` or `--keep`.
+**Shortcut keys:** add a custom shortcut in your system's keyboard settings with `squadtunes --toggle`, `--who`, `--louder`, `--quieter`, `--clip 1`, `--stop` or `--keep`.
 
-**Not here yet:** updating from inside the app, and music from the phone over Bluetooth.
+**Check and help:** "What do friends hear?" records five seconds and plays you exactly what they get; it is not kept. "How to use?" shows which step is missing. Settings can also open SquadTunes with the computer and start sharing by itself.
+
+**Update:** Settings, "Check for an update". It downloads the new version from here, checks that the file is the published one, and opens again in the same window. The internet is used only when you press the button.
+
+**Not here:** an icon beside the clock (a point in the window's title means that friends hear you), and choosing shortcuts inside the app. A phone that plays through this computer over Bluetooth should appear in the list of programs, but that was not tried with a real phone.
 
 ## How it works
 `pw-link` joins the program's sound to the recording streams of the voice programs, where PipeWire mixes it with the microphone. Small `pw-loopback` helpers give friends and you separate volumes. The kernel stops them if the app dies, and a guard process gives you back the direct sound. The app sleeps until PipeWire reports a change. The window is a local page that answers only this computer; the phone remote is off until you turn it on and needs the secret code.
 
-Tests: `python3 linux/tests/test_plan.py`, `python3 linux/tests/test_app.py`, `bash linux/tests/install.sh`, `bash linux/tests/real.sh` (uses its own sound server).
+Tests: `python3 linux/tests/test_plan.py`, `python3 linux/tests/test_app.py`, `python3 linux/tests/test_update.py`, `bash linux/tests/install.sh`, `bash linux/tests/real.sh` (uses its own sound server).
