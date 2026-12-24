@@ -6,15 +6,34 @@
 
 <img src="docs/window.png" width="640" alt="החלון הראשי של SquadTunes">
 
-בוחרים תוכנה אחת או יותר במחשב, והחברים שומעים אותן בשיחה הקולית ב־Discord, ב־CS2 או בכל משחק אחר. חינמי ובקוד פתוח, ל־Windows 11.
+בוחרים תוכנה אחת או יותר במחשב, והחברים שומעים אותן בשיחה הקולית ב־Discord, ב־CS2 או בכל משחק אחר. חינמי ובקוד פתוח, ל־Windows, למק וללינוקס.
 
-**[⬇ הורדה ישירה של SquadTunes](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes.exe)** (קובץ אחד קטן)
+## הורדה
 
-יש לך לינוקס? [גרסת הניסיון ללינוקס](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-3/SquadTunes-linux.tar.gz), ו[ההסבר שלה](linux/README.md).
+| מערכת | הורדה | מצב | הסבר |
+|---|---|---|---|
+| **Windows 11** | **[⬇ `SquadTunes.exe`](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes.exe)** | גרסה מלאה | בהמשך הדף |
+| **מק** (macOS 14.4 ומעלה) | [⬇ `SquadTunes-mac.zip`](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-3/SquadTunes-mac.zip) | גרסת ניסיון | [הסבר ותמונות למק](mac/README.md) |
+| **לינוקס** (עם PipeWire) | [⬇ `SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-3/SquadTunes-linux.tar.gz) | גרסת ניסיון | [הסבר ותמונות ללינוקס](linux/README.md) |
 
-יש לך מק? [גרסת הניסיון למק](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-3/SquadTunes-mac.zip), ו[ההסבר שלה](mac/README.md). כדאי לקרוא אותו קודם, כי במק צריך להתקין גם מיקרופון וירטואלי.
+גרסאות הניסיון עוד לא נוסו בשיחה אמיתית. במק כדאי לקרוא קודם את ההסבר, כי צריך להתקין גם מיקרופון וירטואלי.
 
-## התקנה
+### מה יש בכל מערכת
+
+| | Windows | מק | לינוקס |
+|---|---|---|---|
+| שידור תוכנה לחברים, ו"רק החברים" | ✓ | ✓ | ✓ |
+| המיקרופון הרגיל נשאר בדיסקורד ובמשחק | ✓ | בוחרים `BlackHole 2ch` | ✓ |
+| לוח צלילים ושמירת 30 השניות האחרונות | ✓ | ✓ | ✓ |
+| שלט מהטלפון | ✓ | ✓ | ✓ |
+| "מה החברים שומעים?" ו"איך משתמשים?" | ✓ | ✓ | ✓ |
+| עדכון מתוך האפליקציה | ✓ | ✓ | ✓ |
+| קיצורים באמצע משחק | ✓ | ✓ | דרך הגדרות המקלדת |
+| שירים מהטלפון בבלוטות׳ | רק אתם שומעים | אין | עוד לא נוסה |
+
+<img src="docs/mac-options.jpg" width="420" alt="האפשרויות של SquadTunes במק"> <img src="docs/linux.png" width="380" alt="החלון של SquadTunes בלינוקס">
+
+## התקנה ב־Windows
 
 1. מורידים את [`SquadTunes.exe`](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes.exe) ופותחים. ייתכן ש־Windows יזהיר מפני מפרסם לא מוכר, כי הקובץ לא חתום. הוא נבנה מהקוד שכאן על ידי GitHub, וקוד האימות שלו מופיע בעמוד ההורדה.
 2. סוגרים משחקים ושיחות, לוחצים "להתקין במיקרופון שלי" ומאשרים ל־Windows. השמע נעצר לכמה שניות וחוזר. עושים את זה פעם אחת.
@@ -29,7 +48,7 @@
 - הרכיב לא חתום. במחשב עם `Smart App Control` פעיל, Windows תחסום אותו.
 - הרכיב רץ במנוע השמע של Windows ולא נוגע במשחקים, אבל אין הבטחה שכל מערכת נגד רמאות תקבל אותו.
 
-## שימוש
+## שימוש ב־Windows
 
 | פעולה | קיצור |
 |---|---|
@@ -57,6 +76,8 @@
 - הקטעים נשמרים רק במחשב שלכם, עד 60 קטעים.
 
 ## טלפון
+
+<img src="docs/phone.png" width="280" alt="השלט בטלפון: שידור, עוצמה, תוכנות ולוח צלילים">
 
 - **שלט:** בעמוד "טלפון" מדליקים "לאפשר שליטה מהטלפון" וסורקים את הקוד. מהטלפון אפשר להפעיל, לעצור, לשנות עוצמה, לבחור תוכנות ולנגן קטעים מלוח הצלילים. הטלפון והמחשב צריכים להיות באותה רשת ביתית.
 - השלט כבוי עד שמדליקים אותו, ובלי הקוד הסודי אי אפשר לשלוט. "קוד חדש" מנתק את כל הטלפונים. הדף אינו מוצפן, לכן כדאי להדליק אותו רק ברשת שסומכים עליה.
@@ -86,7 +107,9 @@
 
 ## English
 
-Share the sound of one program with your friends through any voice chat, on the microphone and headphones you already use. Run `SquadTunes.exe` from the [latest release](../../releases/latest), press the setup button once and approve it. A small audio effect is added to your own microphone; no virtual device is created and nothing has to be chosen in Discord or in the game. English is available under Options.
+Share the sound of one program with your friends through any voice chat, on Windows, Mac and Linux.
+
+On Windows it works on the microphone and headphones you already use. Run `SquadTunes.exe` from the [latest release](../../releases/latest), press the setup button once and approve it. A small audio effect is added to your own microphone; no virtual device is created and nothing has to be chosen in Discord or in the game. English is available under Options.
 
 On Linux with PipeWire, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-3/SquadTunes-linux.tar.gz) and read [its instructions](linux/README.md#squadtunes-for-linux).
 

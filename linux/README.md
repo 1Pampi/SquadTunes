@@ -6,6 +6,8 @@
 
 **זו גרסת ניסיון.** היא נבדקת אוטומטית על מערכת שמע אמיתית באובונטו, דביאן ופדורה, עם תוכנות שיחה מדומות. אם ניסית אותה עם דיסקורד או משחק, ספר לנו איך היה.
 
+<img src="../docs/linux.png" width="640" alt="החלון של SquadTunes בלינוקס: שידור, עוצמה, תוכנות ולוח צלילים">
+
 ## מה צריך
 - אובונטו 23.04, דביאן 12 או פדורה 38 ומעלה, או כל לינוקס עם PipeWire 0.3.65 ומעלה.
 - Python 3.9 ומעלה (כבר מותקן כמעט תמיד) ודפדפן.
@@ -28,9 +30,13 @@ SquadTunes תופיע בתפריט התוכנות. לא צריך סיסמה. ל�
 
 "איך משתמשים?" מראה בזמן אמת איזה שלב חסר. "מה החברים שומעים?" מקליט חמש שניות ומשמיע לך בדיוק את מה שעובר אליהם. ההקלטה לא נשמרת.
 
+<img src="../docs/linux-help.png" width="480" alt="איך משתמשים: חמישה שלבים, וליד כל אחד אם הוא מוכן">
+
 סגירת החלון לא עוצרת את השידור. ליציאה: הגדרות, ואז "לצאת". בהגדרות אפשר גם לפתוח את SquadTunes יחד עם המחשב, ולהתחיל לשדר לבד.
 
 **עדכון:** הגדרות, ואז "בדיקת עדכון". האפליקציה מורידה את הגרסה מכאן, בודקת שהקובץ זהה למה שפורסם, ונפתחת מחדש באותו חלון. היא מתחברת לאינטרנט רק כשלוחצים על הכפתור.
+
+<img src="../docs/linux-options.png" width="480" alt="ההגדרות: מתגים, שפה, בדיקת עדכון ושיתוף">
 
 ## מקשי קיצור
 בהגדרות המקלדת של המחשב הוסף קיצור מותאם אישית עם אחת הפקודות:
@@ -57,7 +63,7 @@ SquadTunes תופיע בתפריט התוכנות. לא צריך סיסמה. ל�
 
 Friends in Discord, CS2 and any other call hear your music next to your voice, on the microphone and headphones you already have. No new device, no changed settings.
 
-**This is a trial version.** It is tested automatically on a real sound server on Ubuntu, Debian and Fedora, with pretend voice programs. If you tried it with Discord or a game, tell us how it went.
+**This is a trial version.** It is tested automatically on a real sound server on Ubuntu, Debian and Fedora, with pretend voice programs. If you tried it with Discord or a game, tell us how it went. The pictures above show the window; English is in its settings.
 
 **Needs:** PipeWire 0.3.65 or newer (Ubuntu 23.04, Debian 12, Fedora 38 and later), Python 3.9 or newer, and a browser.
 
