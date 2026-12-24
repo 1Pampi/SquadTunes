@@ -62,12 +62,15 @@ button, .key { transition: transform .12s ease-out, filter .12s; } button:active
 /* Another press stops it. Nothing moves while it plays. */
 .tile b { position: relative; } .tile > button[aria-pressed=true] b::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--text), var(--text)) center / 20px 20px no-repeat, #0008; }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } button:active:not(:disabled), .file:active { transform: none; } }
+#tests { grid-column: 1 / -1; margin: 0; } #steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; } #steps li { display: grid; grid-template-columns: 36px 1fr; gap: 0 12px; }
+#steps b { grid-row: span 2; width: 36px; height: 36px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; } #steps .done b { background: var(--good); color: var(--ink); } #steps small { color: var(--dim); font-size: 14px; }
 </style>
 </head>
 <body class="off phone">
 <main>
 <header><h1>SquadTunes</h1><button id="more" class="key" hidden></button><div id="status" role="status"></div></header>
 <button id="live"></button>
+<div class="keys forPc" id="tests"><button class="key" id="check"></button><button class="key" id="how"></button></div>
 <div>
 <section id="who" class="pick"><button id="everyone"></button><button id="friends"></button></section>
 <section>
@@ -101,13 +104,22 @@ button, .key { transition: transform .12s ease-out, filter .12s; } button:active
 
 <dialog id="options" aria-labelledby="optionsTitle">
 <h2 id="optionsTitle"></h2>
-<div class="list"><button id="duck" role="switch"><span></span><i></i></button><button id="keep" role="switch"><span></span><i></i></button><button id="remote" role="switch"><span></span><i></i></button></div>
+<div class="list"><button id="duck" role="switch"><span></span><i></i></button><button id="keep" role="switch"><span></span><i></i></button><button id="cue" role="switch"><span></span><i></i></button><button id="startup" role="switch"><span></span><i></i></button><button id="auto_live" role="switch"><span></span><i></i></button><button id="remote" role="switch"><span></span><i></i></button></div>
 <canvas id="code" role="img" hidden></canvas>
 <p class="hint" id="remoteNote"></p>
 <button class="key" id="newkey" hidden></button>
 <div class="pick" id="language"><button data-v="0">עברית</button><button data-v="1">English</button></div>
 <details><summary id="keysTitle"></summary><p class="hint" id="keysNote"></p><code id="keysList"></code></details>
+<p class="hint" id="version" role="status"></p>
+<div class="keys"><button class="key" id="update"></button><button class="key" id="share"></button></div>
 <div class="keys"><button class="key main" id="close"></button><button class="key" id="quit"></button></div>
+</dialog>
+
+<dialog id="help" aria-labelledby="helpTitle">
+<h2 id="helpTitle"></h2>
+<ol id="steps"></ol>
+<p class="hint" id="fix"></p>
+<div class="keys"><button class="key main" id="helpClose"></button></div>
 </dialog>
 
 <script>
@@ -119,6 +131,11 @@ const he = { start: "התחל שידור", stop: "עצור שידור", everyone
   more: "הגדרות", close: "סגור", quit: "לצאת מ־SquadTunes", duck: "להנמיך מוזיקה כשאני מדבר", keep: "לזכור את 30 השניות האחרונות", remote: "שלט מהטלפון", newkey: "קוד חדש, וניתוק כל הטלפונים", code: "קוד לסריקה בטלפון",
   remoteNote: "סרוק עם מצלמת הטלפון. הטלפון צריך להיות באותו אינטרנט ביתי. הקוד סודי: מי שסרק אותו יכול לשלוט ב־SquadTunes.", r_network: "המחשב לא מחובר לרשת ביתית.", r_port: "השלט לא נפתח. ייתכן שתוכנה אחרת תופסת את המקום שלו.",
   keysTitle: "מקשי קיצור", keysNote: "בהגדרות המקלדת של המחשב הוסף קיצור מותאם אישית, והדבק אחת מהפקודות: שידור, קטע לפי מספר או שם, עצירה, שמירת 30 שניות.",
+  cue: "צליל קטן בלחיצה על קיצור", startup: "לפתוח יחד עם המחשב", auto_live: "להתחיל לשדר לבד כשנפתח", check: "מה החברים שומעים?", check_record: "מקליט 5 שניות...", check_play: "עכשיו אתה שומע מה שהם שומעים", nobody: "אף משחק או שיחה לא משתמשים עכשיו במיקרופון.", how: "איך משתמשים?",
+  share: "שיתוף לחברים", shared: "ההודעה הועתקה", again: "נסה שוב", message: "SquadTunes: חברים שומעים את המוזיקה שלי בזמן משחק. חינם, ל־Windows, למק וללינוקס.\nהורדה: ",
+  version: "גרסת ניסיון ", update: "בדיקת עדכון", u_checking: "בודק...", u_newest: "יש לך את הגרסה הכי חדשה.", u_found: "יש גרסה חדשה: ", u_install: "לעדכן עכשיו", u_loading: "מוריד ובודק...", u_restart: "נפתח מחדש...", u_offline: "אין חיבור לשרת. נסה שוב.", u_damaged: "הקובץ לא תקין, לא עדכנתי.", u_failed: "העדכון לא הצליח. הגרסה שלך נשארה כמו שהיא.",
+  steps: ["נגן שיר בדפדפן או בנגן", "סמן אותו תחת \"מה החברים ישמעו?\"", "היכנס לשיחה בדיסקורד או במשחק", "לחץ \"התחל שידור\"", "בדוק עם \"מה החברים שומעים?\""], h_playing: "מנגן עכשיו: ", h_silent: "כרגע שום דבר לא מנגן", h_none: "עוד לא סימנת כלום", h_other: "סימנת תוכנה שלא מנגנת עכשיו", h_chosen: "מסומן: ", h_joined: "מחובר: ", h_on: "השידור פועל", h_off: "השידור כבוי, אז החברים שומעים רק אותך", h_out: "מוזיקה יוצאת אל החברים עכשיו", h_not: "עוד לא יוצאת מוזיקה אל החברים",
+  fix: "הכול ירוק ועדיין לא שומעים? בדיסקורד כבה את סינון הרעשים, את ביטול ההד ואת כיוון הרגישות האוטומטי, כי הם חותכים מוזיקה. במשחק עם \"לחץ כדי לדבר\" המוזיקה עוברת רק כשהמקש לחוץ.",
   editor: "עריכת קטע", name: "שם הקטע", from: "התחלה", to: "סוף", listen: "להשמיע לי", quiet: "עצור", picture: "תמונה מקובץ", frame: "תמונה מהרגע הזה", noPicture: "בלי תמונה", save: "שמור", cancel: "ביטול", before: "הזז אחורה", after: "הזז קדימה", remove: "מחק", sure: "ללחוץ שוב כדי למחוק", edit: "עריכה של ",
   reading: "קורא את הקובץ...", unread: "אי אפשר לקרוא את הקובץ הזה. נסה קובץ אחר.", long: "הקובץ ארוך מדי. אפשר עד 20 דקות.", nothing: "עוד לא נוגן כלום לשמור.", failed: "השמירה לא הצליחה. ייתכן שהלוח מלא (60 קטעים).", seconds: "שניות", saving: "שומר..." };
 const en = { start: "Start sharing", stop: "Stop sharing", everyone: "Everyone hears", friends: "Only friends", mine: "Volume for me", theirs: "Volume for friends", what: "What will friends hear?", playing: "Playing", board: "Sound board",
@@ -128,6 +145,11 @@ const en = { start: "Start sharing", stop: "Stop sharing", everyone: "Everyone h
   more: "Settings", close: "Close", quit: "Quit SquadTunes", duck: "Lower music while I speak", keep: "Remember the last 30 seconds", remote: "Phone remote", newkey: "New code, disconnect all phones", code: "Code to scan with the phone",
   remoteNote: "Scan with the phone's camera. The phone must be on the same home network. The code is secret: whoever scans it can control SquadTunes.", r_network: "This computer is not in a home network.", r_port: "The remote did not start. Another program may be using its place.",
   keysTitle: "Shortcut keys", keysNote: "Add a custom shortcut in your system's keyboard settings and paste one of these commands: sharing, a clip by number or name, stop, keep 30 seconds.",
+  cue: "Small sound for shortcuts", startup: "Open with the computer", auto_live: "Start sharing when opened", check: "What do friends hear?", check_record: "Recording 5 seconds...", check_play: "Now you hear what they hear", nobody: "No game or call uses the microphone now.", how: "How to use?",
+  share: "Share with friends", shared: "Message copied", again: "Try again", message: "SquadTunes: friends hear my music while we play. Free, for Windows, Mac and Linux.\nDownload: ",
+  version: "Trial version ", update: "Check for an update", u_checking: "Checking...", u_newest: "You have the newest version.", u_found: "There is a new version: ", u_install: "Update now", u_loading: "Downloading and checking...", u_restart: "Opening again...", u_offline: "Can't reach the server. Try again.", u_damaged: "The file is damaged, so nothing was updated.", u_failed: "The update did not work. Your version stays as it is.",
+  steps: ["Play a song in a browser or player", "Turn it on under \"What will friends hear?\"", "Join a call in Discord or a game", "Press \"Start sharing\"", "Check with \"What do friends hear?\""], h_playing: "Playing now: ", h_silent: "Nothing is playing now", h_none: "Nothing is chosen yet", h_other: "The program you chose is not playing now", h_chosen: "Chosen: ", h_joined: "Connected: ", h_on: "Sharing is on", h_off: "Sharing is off, so friends hear only you", h_out: "Music is going out to friends now", h_not: "No music is going out to friends yet",
+  fix: "All green and still not heard? In Discord turn off noise suppression, echo cancellation and automatic input sensitivity, because they cut music. In a game with push-to-talk, the music passes only while the key is held.",
   editor: "Edit clip", name: "Clip name", from: "Start", to: "End", listen: "Play it to me", quiet: "Stop", picture: "Picture from a file", frame: "Picture from this moment", noPicture: "No picture", save: "Save", cancel: "Cancel", before: "Move back", after: "Move forward", remove: "Delete", sure: "Press again to delete", edit: "Edit ",
   reading: "Reading the file...", unread: "This file can't be read. Try another one.", long: "The file is too long. Up to 20 minutes.", nothing: "Nothing was played yet.", failed: "It was not saved. The board may be full (60 clips).", seconds: "seconds", saving: "Saving..." };
 const $ = id => document.getElementById(id), RATE = 48000, LONGEST = 60;
@@ -175,17 +197,40 @@ function draw() {
   $("mine").disabled = state.onlyFriends;
   rows($("programs"), state.programs, "program", p => p.playing ? words.playing : ""); $("noPrograms").textContent = state.programs.length ? "" : words.noPrograms;
   drawClips(); $("noClips").textContent = state.clips.length || !pc ? "" : words.noClips;
+  document.title = (sending ? "● " : "") + "SquadTunes";
   if (!pc) return;
+  drawHelp(); drawUpdate(); $("check").textContent = state.nobody ? words.nobody : state.check ? words["check_" + state.check] : words.check;
+  for (const id of ["how", "share"]) if (id !== "share" || !sharedAt) $(id).textContent = words[id];
   rows($("targets"), state.targets, "target", () => ""); $("noTargets").textContent = state.targets.length ? "" : words.noTargets;
   for (const b of $("clipwho").children) { b.textContent = words["who" + b.dataset.v]; b.setAttribute("aria-pressed", +b.dataset.v === state.clipWho); }
   for (const b of $("language").children) b.setAttribute("aria-pressed", (b.dataset.v === "1") === state.english);
-  for (const id of ["duck", "keep", "remote"]) { $(id).children[0].textContent = words[id]; $(id).setAttribute("aria-checked", state[id]); }
+  for (const id of switches) { $(id).children[0].textContent = words[id]; $(id).setAttribute("aria-checked", state[id]); }
   $("optionsTitle").textContent = words.more; $("editorTitle").textContent = words.editor; $("name").placeholder = words.name; $("name").setAttribute("aria-label", words.name);
   $("pictureText").textContent = words.picture; $("code").setAttribute("aria-label", words.code); $("code").hidden = $("newkey").hidden = !state.code.length;
   $("remoteNote").textContent = !state.remote ? "" : state.remoteProblem ? words["r_" + state.remoteProblem] : words.remoteNote;
   const c = "\"" + state.command + "\"";
-  $("keysList").innerText = [c + " --toggle", c + " --clip 1", c + " --stop", c + " --keep"].join("\n");
+  $("keysList").innerText = ["toggle", "who", "louder", "quieter", "clip 1", "stop", "keep"].map(k => c + " --" + k).join("\n");
   drawCode(state.code);
+}
+const switches = ["duck", "keep", "cue", "startup", "auto_live", "remote"];
+let sharedAt = 0, mine = 0;
+function drawHelp() {
+  const names = l => l.map(p => p.name).join(", "), plays = state.programs.filter(p => p.playing), on = state.programs.filter(p => p.on), good = on.some(p => p.playing);
+  const now = [[plays.length, plays.length ? words.h_playing + names(plays) : words.h_silent], [good, !on.length ? words.h_none : !good ? words.h_other : words.h_chosen + names(on)],
+    [state.names.length, state.names.length ? words.h_joined + state.names.join(", ") : words.nobody], [state.live, state.live ? words.h_on : words.h_off], [state.status === "sending", state.status === "sending" ? words.h_out : words.h_not]];
+  $("helpTitle").textContent = words.how; $("fix").textContent = words.fix; $("helpClose").textContent = words.close;
+  now.forEach(([done, text], i) => {
+    let li = $("steps").children[i];
+    if (!li) { li = document.createElement("li"); li.append(document.createElement("b"), document.createElement("span"), document.createElement("small")); $("steps").append(li); }
+    li.className = done ? "done" : ""; li.children[0].textContent = done ? "✓" : i + 1; li.children[1].textContent = words.steps[i]; li.children[2].textContent = text;
+  });
+}
+function drawUpdate() {
+  const u = state.update; $("update").hidden = $("version").hidden = !u; if (!u) return;
+  if (mine && mine !== u.mine) return location.reload(); // the new version has a window of its own
+  mine = u.mine;
+  $("version").textContent = u.phase ? words["u_" + u.phase] + (u.phase === "found" ? u.number : "") : words.version + u.mine;
+  $("update").textContent = u.phase === "found" ? words.u_install : words.update; $("update").disabled = ["checking", "loading", "restart"].includes(u.phase);
 }
 function drawCode(rows) {
   if (!rows.length) return;
@@ -325,8 +370,13 @@ $("everyone").onclick = () => act("who", "everyone"); $("friends").onclick = () 
 for (const b of $("clipwho").children) b.onclick = () => act("clipwho", b.dataset.v);
 for (const b of $("language").children) b.onclick = () => act("english", b.dataset.v);
 $("more").onclick = () => $("options").showModal(); $("close").onclick = () => $("options").close();
-for (const id of ["duck", "keep", "remote"]) $(id).onclick = () => act(id, state[id] ? 0 : 1);
+for (const id of switches) $(id).onclick = () => act(id, state[id] ? 0 : 1);
 $("newkey").onclick = () => act("newkey");
+$("check").onclick = () => act("check"); $("how").onclick = () => $("help").showModal(); $("helpClose").onclick = () => $("help").close(); $("update").onclick = () => act("update");
+$("share").onclick = async () => {
+  let ok = true; try { await navigator.clipboard.writeText(words.message + "https://github.com/1Pampi/SquadTunes"); } catch (e) { ok = false; }
+  $("share").textContent = ok ? words.shared : words.again; clearTimeout(sharedAt); sharedAt = setTimeout(() => { sharedAt = 0; $("share").textContent = words.share; }, 3000);
+};
 $("quit").onclick = async () => { await act("quit"); clearTimeout(soon); stopped = true; $("options").close(); problem(words.closed); };
 const waiting = {};
 for (const id of ["mine", "theirs", "clipVolume"]) $(id).oninput = () => {

@@ -134,9 +134,9 @@ class App:
     """What the window, the phone and the command line can ask for."""
     FROM_PHONE = {"state", "live", "who", "mine", "theirs", "program", "clip", "clipstop", "clipsave", "picture"}
 
-    def __init__(self, settings, board, engine, page, quit, command_line="squadtunes"):
+    def __init__(self, settings, board, engine, page, quit, command_line="squadtunes", updater=None):
         self.settings, self.board, self.engine, self._page, self._quit = settings, board, engine, page, quit
-        self.command_line = command_line
+        self.command_line, self.updater, self.startup = command_line, updater, store.Startup(command_line)
         self.lock = threading.Lock()
         self.remote, self.remote_problem = None, ""
 
@@ -175,6 +175,7 @@ class App:
         except ValueError:
             number = None
         on = value == "1"
+        shortcut = name == "key" and not phone  # it came from a shortcut key
         if action == "state":
             if s.remote and not phone:
                 self.keep_remote()
@@ -182,7 +183,9 @@ class App:
         if action == "live":
             s.live = (not s.live if value == "toggle" else on) and bool(s.programs)
         elif action == "who":
-            s.only_friends = value == "friends"
+            s.only_friends = not s.only_friends if value == "switch" else value == "friends"
+        elif action == "theirs" and value in ("up", "down"):
+            s.theirs = round(min(1.0, max(0.0, s.theirs + (0.05 if value == "up" else -0.05))), 2)
         elif action in ("mine", "theirs", "clips"):
             if number is None or (phone and action == "mine" and number < 0.05):
                 return None
@@ -203,6 +206,8 @@ class App:
         elif action == "clipsave":
             samples = engine.last()
             c = board.put("", ("קטע %d" if not s.english else "Clip %d") % (len(board.list) + 1), samples) if samples else None
+            if shortcut and s.cue:
+                engine.cue(bool(c))
             return dict(self.state(phone), saved=c["id"] if c else "")
         elif action == "picture":
             data = board.picture(value)
@@ -234,8 +239,16 @@ class App:
             if value not in ("0", "1", "2"):
                 return None
             s.clip_who = int(value)
-        elif action in ("keep", "duck"):
+        elif action in ("keep", "duck", "cue", "auto_live"):
             setattr(s, action, on)
+        elif action == "startup":
+            self.startup.set(on)
+        elif action == "check":
+            if not engine.check():
+                return dict(self.state(phone), nobody=True)
+        elif action == "update":
+            if self.updater:
+                self.updater.press()
         elif action == "english":
             s.english = on
         elif action == "remote":
@@ -248,8 +261,10 @@ class App:
             threading.Timer(0.2, self._quit).start()
         else:
             return None
-        if action not in ("clip", "clipstop", "face", "move", "remove", "quit"):
+        if action not in ("clip", "clipstop", "face", "move", "remove", "quit", "check", "update", "startup"):
             s.save()
+        if shortcut and s.cue and action in ("live", "who"):
+            engine.cue(s.live if action == "live" else not s.only_friends)
         engine.wake()
         return self.state(phone)
 
@@ -261,7 +276,8 @@ class App:
              "programs": [{"exe": p, "name": e.nice(p), "playing": now, "on": p in s.programs} for p, now in e.programs()],
              "clips": [{"id": c["id"], "name": c["name"], "picture": c["picture"], "seconds": c["seconds"], "playing": c["id"] in playing} for c in self.board.list]}
         if not phone:
-            r.update(pc=True, duck=s.duck, clipVolume=round(s.clips * 100), clipWho=s.clip_who, command=self.command_line,
+            r.update(pc=True, duck=s.duck, cue=s.cue, auto_live=s.auto_live, startup=self.startup.on(), check=e.hearing(), update=self.updater.state() if self.updater else None,
+                     clipVolume=round(s.clips * 100), clipWho=s.clip_who, command=self.command_line,
                      targets=[{"exe": t, "name": e.nice(t), "on": on} for t, on in e.voices()],
                      remote=s.remote, remoteProblem=self.remote_problem, code=qr.make(self.remote.link) if self.remote else [])
         return r

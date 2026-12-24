@@ -29,6 +29,9 @@ class Pretend:
     def stop_clips(self): self.done.append("stop")
     def last(self): return SECOND
     def wake(self): pass
+    def hearing(self): return ""
+    def check(self): self.done.append("check"); return self.state == "sending"
+    def cue(self, up): self.done.append(("cue", up))
 
 
 class Disk(unittest.TestCase):
@@ -45,6 +48,23 @@ class Disk(unittest.TestCase):
         n = store.Settings(self.file("s.json"))
         self.assertEqual((n.programs, n.mine, n.targets, n.keep), (["spotify"], 0.3, {"cs2": False}, False))
         self.assertFalse(n.live)  # never shares by itself
+        n.auto_live = True
+        n.save()
+        self.assertTrue(store.Settings(self.file("s.json")).live)  # unless the user asked for it
+        n.programs = []
+        n.save()
+        self.assertFalse(store.Settings(self.file("s.json")).live)
+
+    def test_open_with_the_computer(self):
+        s = store.Startup("/home/x y/squadtunes")
+        s.path = self.file("autostart/squadtunes.desktop")
+        self.assertFalse(s.on())
+        s.set(True)
+        with open(s.path) as f:
+            self.assertIn('Exec="/home/x y/squadtunes" --hidden', f.read())
+        s.set(False)
+        s.set(False)
+        self.assertFalse(s.on())
 
     def test_broken_settings(self):
         for text in ("", "[]", "{", '{"mine": "x", "programs": [1, "a"], "clip_who": 9, "theirs": 7, "targets": null, "keep": 1}'):
@@ -112,11 +132,11 @@ class Web(unittest.TestCase):
 
     def test_the_phone_does_less(self):
         c = self.board.put("", "x", SECOND)
-        for a in ("put", "face", "remove", "sound", "quit", "remote", "newkey", "target", "english", "keep", "clipwho", "clips", "move", "duck"):
+        for a in ("put", "face", "remove", "sound", "quit", "remote", "newkey", "target", "english", "keep", "clipwho", "clips", "move", "duck", "cue", "auto_live", "startup", "check", "update"):
             self.assertEqual(self.ask(self.phone, a, c["id"], "1")[0], 400, a)
         self.assertEqual(self.ask(self.phone, "state", body=b"123")[0], 413)
         s = self.ask(self.phone, "state")[1]
-        self.assertFalse({"code", "command", "targets", "remote"} & set(s))
+        self.assertFalse({"code", "command", "targets", "remote", "update", "startup"} & set(s))
         self.assertEqual(len(self.board.list), 1)
 
     def test_control(self):
@@ -131,6 +151,24 @@ class Web(unittest.TestCase):
         self.assertTrue(self.ask(self.phone, "who", "friends")[1]["onlyFriends"])
         self.assertFalse(self.ask(self.pc, "target", "Discord")[1]["targets"] is None)
         self.assertEqual(self.settings.targets, {"Discord": False})
+
+    def test_shortcuts(self):
+        self.settings.programs = ["spotify"]
+        self.assertTrue(self.ask(self.pc, "live", "toggle", "key")[1]["live"])
+        self.assertTrue(self.ask(self.pc, "who", "switch", "key")[1]["onlyFriends"])
+        self.assertEqual(self.engine.done, [("cue", True), ("cue", False)])
+        self.ask(self.phone, "live", "toggle", "key")
+        self.settings.cue = False
+        self.ask(self.pc, "live", "toggle", "key")
+        self.assertEqual(len(self.engine.done), 2)  # not from the phone, and not when it is off
+        self.assertEqual(self.ask(self.pc, "theirs", "up")[1]["theirs"], 55)
+        self.settings.theirs = 0.02
+        self.assertEqual(self.ask(self.pc, "theirs", "down")[1]["theirs"], 0)
+
+    def test_hear_what_friends_hear(self):
+        self.assertNotIn("nobody", self.ask(self.pc, "check")[1])
+        self.engine.state = "noone"
+        self.assertTrue(self.ask(self.pc, "check")[1]["nobody"])
 
     def test_clips(self):
         made = self.ask(self.pc, "put", "", "שיר", SECOND)[1]

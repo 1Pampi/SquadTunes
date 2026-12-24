@@ -15,8 +15,8 @@ jobs:
       - name: The file that people download works
         run: |
           mkdir out && tar -xzf SquadTunes-linux.tar.gz -C out && cd out/SquadTunes-linux
-          python3 squadtunes.py --version
-          python3 tests/test_plan.py && python3 tests/test_app.py
+          python3 squadtunes.py --version | grep -q "trial ${GITHUB_REF_NAME##*-}$"
+          python3 tests/test_plan.py && python3 tests/test_app.py && python3 tests/test_update.py
       - name: Publish, without touching the newest Windows version
         env:
           GH_TOKEN: ${{ github.token }}

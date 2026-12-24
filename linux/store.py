@@ -26,13 +26,13 @@ def folder(variable, usual):
 
 class Settings:
     KINDS = {"programs": list, "targets": dict, "live": bool, "only_friends": bool, "mine": float, "theirs": float, "clips": float,
-             "clip_who": int, "keep": bool, "duck": bool, "english": bool, "remote": bool, "remote_key": str}
+             "clip_who": int, "keep": bool, "duck": bool, "cue": bool, "auto_live": bool, "english": bool, "remote": bool, "remote_key": str}
 
     def __init__(self, path):
         self.path = path
         self.programs, self.targets = [], {}
-        self.live = self.only_friends = self.remote = False
-        self.keep = self.duck = True
+        self.live = self.only_friends = self.remote = self.auto_live = False
+        self.keep = self.duck = self.cue = True
         self.mine, self.theirs, self.clips, self.clip_who = 1.0, 0.5, 0.7, 0
         self.english = not (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").startswith("he")
         self.remote_key = ""
@@ -50,10 +50,28 @@ class Settings:
         self.programs = [p for p in self.programs if isinstance(p, str)]
         self.targets = {str(k): bool(v) for k, v in self.targets.items()}
         self.clip_who = self.clip_who if self.clip_who in (0, 1, 2) else 0
-        self.live = False  # sharing always starts with a press
+        self.live = self.auto_live and bool(self.programs)  # otherwise sharing always starts with a press
 
     def save(self):
         write(self.path, json.dumps({k: getattr(self, k) for k in self.KINDS if k != "live"}, ensure_ascii=False, indent=1).encode())
+
+
+class Startup:
+    """Opening together with the computer: one small file that every desktop knows."""
+
+    def __init__(self, command):
+        self.command = command
+        self.path = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config"), "autostart", "squadtunes.desktop")
+
+    def on(self):
+        return os.path.exists(self.path)
+
+    def set(self, on):
+        if on:
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            write(self.path, ('[Desktop Entry]\nType=Application\nName=SquadTunes\nExec="%s" --hidden\nTerminal=false\n' % self.command).encode())
+        elif self.on():
+            os.remove(self.path)
 
 
 class Board:

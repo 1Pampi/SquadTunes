@@ -99,6 +99,19 @@ class Window(unittest.TestCase):
         g = st.Graph(WORLD + self.MORE + [node(400, REC, st.EAR + "1"), port(401, 400, "input", "MONO"), link(402, 31, 41), link(403, 221, 51)])
         self.assertEqual({l for l in st.plan(g, ["spotify"], {}) if l[1] == 401}, {(81, 401)})
 
+    def test_hears_what_friends_hear(self):
+        g = st.Graph(WORLD + [link(95, 31, 41), node(30, REC, st.HEAR + "1"), port(301, 30, "input", "FL"), port(302, 30, "input", "FR")])
+        self.assertEqual({l for l in st.plan(g, ["spotify"], {}) if l[1] in (301, 302)}, {(o, i) for o in (81, 31) for i in (301, 302)})
+
+    def test_a_phone_by_its_own_name(self):
+        g = st.Graph([node(1, PLAY, "bluez_input.AA.2", **{"node.description": "My phone"})])
+        self.assertEqual((g.program(1), g.players()), ("My phone", [1]))
+
+    def test_cue(self):
+        s = st.cue(True)
+        self.assertEqual(len(s), 2 * 3360 * 2)
+        self.assertNotEqual(s, st.cue(False))
+
     def test_speech(self):
         s, quiet, voice = st.Speech(), [30, -30] * 240, [2000, -2000] * 240
         self.assertFalse([s.hear(quiet, 0.06) for _ in range(50)][-1] or s.on)

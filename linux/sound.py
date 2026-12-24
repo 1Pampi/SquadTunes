@@ -6,20 +6,23 @@ the computer changes. When the app ends, everything it made disappears with it.
 """
 import array
 import json
+import math
 import os
 import queue
 import subprocess
 import sys
 import threading
 import time
+import wave
 from concurrent.futures import Future
 
 PREFIX = "squadtunes-"
 IN, OUT = PREFIX + "in", PREFIX + "out"
 MINE_IN, MINE_OUT = PREFIX + "mine-in", PREFIX + "mine-out"
-KEEP, CLIP, EAR = PREFIX + "keep-", PREFIX + "clip-", PREFIX + "ear-"
+KEEP, CLIP, EAR, HEAR = PREFIX + "keep-", PREFIX + "clip-", PREFIX + "ear-", PREFIX + "hear-"
 DUCK = 0.35         # the music, while a clip plays or the user speaks
 KEEP_SECONDS = 30
+HEAR_SECONDS = 5     # of what friends hear, for the user to check
 RATE = 48000
 
 NICE = {"chrome": "Chrome", "chromium": "Chromium", "chromium-browser": "Chromium", "firefox": "Firefox", "firefox-bin": "Firefox", "brave": "Brave",
@@ -64,6 +67,8 @@ class Graph:
         p = self.nodes[node]
         binary = p.get("application.process.binary") or ""
         name = p.get("application.name") or p.get("node.name") or ""
+        if str(p.get("node.name", "")).startswith("bluez_"):  # a phone that plays through this computer
+            return p.get("node.description") or "Bluetooth"
         # Under Wine and Proton every game has the same file name.
         return name if name and (not binary or binary.lower().startswith("wine")) else binary
 
@@ -157,6 +162,13 @@ def plan(graph, programs, targets, live=True, clip_who=0, mine=False):
         for o in {l[0] for l in graph.links if graph.owner(l[1]) in listeners}:
             if not str(graph.nodes.get(graph.owner(o), {}).get("node.name", PREFIX)).startswith(PREFIX):
                 wanted |= {(o, i) for i in graph.channels(e, "input").values()}
+    for h in graph.named(HEAR):
+        # Exactly what one voice program gets, on the same sides.
+        ins = graph.channels(h, "input")
+        for o, i in graph.links:
+            if listeners and graph.owner(i) == listeners[0]:
+                side = graph.ports[i].get("audio.channel", "?")
+                wanted |= {(o, ins[side])} if side in ins else {(o, x) for x in ins.values()}
     for c in graph.named(CLIP):
         if clip_who != 2:
             for n in friends(graph, [], targets):
@@ -168,7 +180,7 @@ def plan(graph, programs, targets, live=True, clip_who=0, mine=False):
 
 def ours(graph):
     """Links that touch our own streams. Nobody else's link is touched, except the one of `detach`."""
-    mine = set(graph.find(IN) + graph.find(OUT) + graph.find(MINE_IN) + graph.named(KEEP) + graph.named(CLIP) + graph.named(EAR))
+    mine = set(graph.find(IN) + graph.find(OUT) + graph.find(MINE_IN) + graph.named(KEEP) + graph.named(CLIP) + graph.named(EAR) + graph.named(HEAR))
     return {l for l in graph.links if graph.owner(l[0]) in mine or graph.owner(l[1]) in mine}
 
 
@@ -384,18 +396,39 @@ class Ear:
                 self.changed()
 
 
+def bare(path):
+    """The samples of a sound file whose program was stopped in the middle, so that its header may be wrong."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError:
+        return b""
+    at = data.find(b"data")
+    return data[at + 8:] if at >= 0 else b""
+
+
+def cue(up):
+    """A small sound for a shortcut key: up for on, down for off."""
+    steps = (660, 880) if up else (880, 660)
+    s = array.array("h")
+    for f in steps:
+        s.extend(int(2600 * math.sin(2 * math.pi * f * i / RATE) * min(1, i / 240, (3360 - i) / 480)) for i in range(3360))
+    return s.tobytes()
+
+
 class Engine(threading.Thread):
     """Owns every helper process. Other threads ask it through `call`."""
 
     def __init__(self, settings, folder, program):
         super().__init__(daemon=True)
-        self.settings, self.program = settings, program
+        self.settings, self.program, self.folder = settings, program, folder
         self.jobs = queue.Queue()
-        self.monitor = self.music = self.mine = self.guard = None
+        self.monitor = self.music = self.mine = self.guard = self.beep = None
         self.keeper, self.ear = Keeper(folder), Ear(folder, self.wake)
         self.clips, self.count = {}, 0      # node name -> (process, clip id, end)
         self.volumes = {}                   # node id -> the volume it was given
         self.detached = set()
+        self.hear = None                    # (what it does now, process, file, end)
         self.graph, self.state, self.names = Graph([]), "off", []
         self.stopping = False
 
@@ -448,6 +481,9 @@ class Engine(threading.Thread):
             if p.poll() is not None or now > end:
                 self._end(name)
 
+        if self.hear and (now > self.hear[3] or self.hear[1].poll() is not None):
+            self._heard(now)
+
         self.music = self._keep(self.music, s.live, lambda: middle(IN, OUT, 1, False))
         volume = s.theirs * (DUCK if self.clips or (s.duck and self.ear.speech.on) else 1)
         end = g.find(OUT)
@@ -466,6 +502,8 @@ class Engine(threading.Thread):
         self._detach(g, players if own and own_ready else [], wanted)
         self._describe(g, players, wanted)
         waits = [20.0] + [w for w in (next_keep, next_ear) if w] + [max(0.05, c[2] - now) for c in self.clips.values()]
+        if self.hear:
+            waits.append(max(0.05, self.hear[3] - now))
         return min(waits)
 
     @staticmethod
@@ -560,6 +598,67 @@ class Engine(threading.Thread):
     def last(self):
         return self.call(self.keeper.last)
 
+    def check(self):
+        """Records what friends hear for a few seconds, and then plays it to the user. A second press stops. False: nobody listens."""
+        def work():
+            if self.hear:
+                self._stop_hearing()
+                return True
+            if not friends(self.graph, self.settings.programs, self.settings.targets):
+                return False
+            self.count += 1
+            path = os.path.join(self.folder, "hear.wav")
+            p = spawn(["pw-record", "--target", "0", "--rate", str(RATE), "--channels", "2", "--format", "s16", "-P", props(HEAR + str(self.count)), path],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.hear = ("record", p, path, time.monotonic() + HEAR_SECONDS + 0.5)
+            return True
+        return self.call(work)
+
+    def _stop_hearing(self):
+        _, p, path, _ = self.hear
+        self.hear = None
+        if p.poll() is None:
+            p.terminate()
+        p.wait(timeout=5)
+        if os.path.exists(path):
+            os.remove(path)
+
+    def _heard(self, now):
+        doing, p, path, _ = self.hear
+        if doing == "record":
+            if p.poll() is None:
+                p.terminate()
+            p.wait(timeout=5)
+            data = bare(path)
+            data = data[:len(data) & ~3]
+            if data:
+                with wave.open(path, "wb") as w:
+                    w.setparams((2, 2, RATE, 0, "NONE", ""))
+                    w.writeframes(data)
+                self.hear = ("play", self._to_me(path), path, now + len(data) / 4 / RATE + 1)
+                return
+        self._stop_hearing()
+
+    @staticmethod
+    def _to_me(path):
+        return spawn(["pw-play", "-P", props(PREFIX + "to-me"), path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def hearing(self):
+        h = self.hear
+        return h[0] if h else ""
+
+    def cue(self, up):
+        def work():
+            path = os.path.join(self.folder, "cue-%d.wav" % up)
+            with wave.open(path, "wb") as w:
+                w.setparams((1, 2, RATE, 0, "NONE", ""))
+                w.writeframes(cue(up))
+            if self.beep:
+                self.beep.kill()
+                self.beep.wait(timeout=5)
+            self.beep = self._to_me(path)
+        self.call(work)
+
     def programs(self):
         """Everything that can be shared: what plays now, and what was chosen before."""
         g = self.graph
@@ -588,8 +687,10 @@ class Engine(threading.Thread):
                 self._end(name)
             self.keeper.tick(False, 0)
             self.ear.tick(False, 0)
+            if self.hear:
+                self._stop_hearing()
         finally:
-            for p in (self.mine, self.music, self.monitor and self.monitor.process):
+            for p in (self.beep, self.mine, self.music, self.monitor and self.monitor.process):
                 if p is not None and p.poll() is None:
                     p.terminate()
                     p.wait(timeout=5)

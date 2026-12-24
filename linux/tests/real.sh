@@ -16,13 +16,15 @@ now() { date +%s.%N; }
 since() { awk -v a="$1" -v b="$2" -v c="${3:-0}" 'BEGIN{print a - b + c}'; }
 app() { python3 squadtunes.py "$@"; }
 tell() { python3 -c 'import os, sys, squadtunes as s; r = s.ask(os.environ["XDG_RUNTIME_DIR"] + "/squadtunes/open.json", *sys.argv[1:]); print(r["status"], r["names"]) if r else sys.exit(1)' "$@"; }
+update() { python3 -c 'import os, sys, squadtunes as s; r = s.ask(os.environ["XDG_RUNTIME_DIR"] + "/squadtunes/open.json", *sys.argv[1:]); print(r["update"]["mine"], r["update"]["phase"], r["live"]) if r else print("closed")' "$@"; }
+port() { python3 -c 'import json, os; print(json.load(open(os.environ["XDG_RUNTIME_DIR"] + "/squadtunes/open.json")))'; }
 trap 'kill $(jobs -p) 2>/dev/null; wait 2>/dev/null; rm -rf "$T"' EXIT
 
 pipewire > "$T/pw.log" 2>&1 & sleep 1; wireplumber > "$T/wp.log" 2>&1 & sleep 2
 pw-cli --version | tail -1
 pw-loopback --capture-props '{ "media.class": "Audio/Sink", "node.name": "speaker" }' --playback-props '{ "node.name": "speaker-end", "node.autoconnect": false }' &
 pw-loopback --capture-props '{ "node.name": "voice-in", "node.autoconnect": false }' --playback-props '{ "media.class": "Audio/Source", "node.name": "microphone", "audio.position": [ MONO ] }' &
-sox -n -r 48000 -c 2 "$T/voice.wav" synth 120 sine 700 vol 0.1; sox -n -r 48000 -c 2 "$T/music.wav" synth 120 sine 1000 vol 0.2
+sox -n -r 48000 -c 2 "$T/voice.wav" synth 170 sine 700 vol 0.1; sox -n -r 48000 -c 2 "$T/music.wav" synth 170 sine 1000 vol 0.2
 sox -n -r 48000 -c 1 -b 16 "$T/boom.wav" synth 1 sine 1500 vol 0.5
 python3 - "$T/boom.wav" <<'P'
 import json, os, sys, store, wave
@@ -50,9 +52,15 @@ tell who everyone > /dev/null; tell mine 30 > /dev/null; sleep 2; LOW=$(now); sl
 app --clip boom; HIT=$(now); sleep 3; app --keep; echo "keep: $?"; tell who friends > /dev/null; sleep 2
 MEMORY=$(cat $(pgrep -f 'squadtunes' | sed 's|.*|/proc/&/smaps_rollup|') 2>/dev/null | awk '/^Pss:/{s += $2} END{print int(s / 1024)}')
 kill -9 $APP; sleep 2; DEAD=$(now); pw-link -l > "$T/after"; LEFT=$(pw-dump | grep -c '"squadtunes-'); sleep 2
-python3 squadtunes.py --hidden > "$T/app2.log" 2>&1 & APP=$!
-sleep 2; app --toggle; sleep 2; AGAIN=$(now); sleep 1.5
-tell duck 1 > /dev/null; sleep 2; TALK=$(now); C2=$(ticks); sleep 2; C3=$(ticks); kill $VOICE; HUSH=$(now); sleep 3; app --quit; wait $APP; QUIT=$?; sleep 1.5; CLOSED=$(now); LEFT2=$(pw-dump | grep -c '"squadtunes-'); sleep 2
+# a pretend newer version, on this computer
+mkdir -p "$T/site/pack"; cp -r . "$T/site/pack/SquadTunes-linux"; sed -i 's/^VERSION, TRIAL = "1.8.0", [0-9]*/VERSION, TRIAL = "1.8.0", 99/' "$T/site/pack/SquadTunes-linux/squadtunes.py"
+tar -czf "$T/site/99.tar.gz" -C "$T/site/pack" SquadTunes-linux
+echo "[{\"tag_name\": \"linux-trial-99\", \"draft\": false, \"assets\": [{\"name\": \"SquadTunes-linux.tar.gz\", \"digest\": \"sha256:$(sha256sum "$T/site/99.tar.gz" | cut -d' ' -f1)\"}]}]" > "$T/site/list"
+python3 -m http.server 8099 --bind 127.0.0.1 -d "$T/site" > /dev/null 2>&1 &
+python3 -c 'import sys, update, squadtunes; update.LIST, update.FILE = "http://127.0.0.1:8099/list", "http://127.0.0.1:8099/%d.tar.gz"; sys.argv[1:] = ["--hidden"]; sys.exit(squadtunes.main())' > "$T/app2.log" 2>&1 & APP=$!
+sleep 2; app --toggle; sleep 2; AGAIN=$(now); sleep 1.5; tell check > /dev/null; HEAR=$(now); sleep 12
+tell duck 1 > /dev/null; sleep 2; TALK=$(now); C2=$(ticks); sleep 2; C3=$(ticks); kill $VOICE; HUSH=$(now); sleep 3
+P0=$(port); update update; sleep 1; U1=$(update state); update update > /dev/null; sleep 6; U2=$(update state); P1=$(port); NEW=$(now); sleep 2; app --quit; wait $APP; QUIT=$?; sleep 1.5; CLOSED=$(now); LEFT2=$(pw-dump | grep -c '"squadtunes-'); sleep 2
 kill -INT $DISCORD $GAME $EARS; wait $DISCORD $GAME $EARS 2>/dev/null
 cat "$T/app.log" "$T/app2.log"
 
@@ -79,8 +87,13 @@ check "killed: I hear the music directly again" "$(near "$S" "$S0")" "$S"
 check "killed: nothing is left behind" "$([ "$LEFT" = 0 ] && echo 1 || echo 0)" "$LEFT"
 M=$(d "$AGAIN" 0 1.2 1000); S=$(e "$AGAIN" 0 1.2 1000)
 check "opened again: remembers only friends" "$(($(near "$M" 0.0707) * $(over 0.001 "$S")))" "friends $M me $S"
+S=$(e "$HEAR" 7 1.5 1000); V=$(e "$HEAR" 7 1.5 700); M=$(d "$HEAR" 7 1.5 1000)
+# both sides of the headphones are added in this test
+check "what friends hear: played to me, and not to them again" "$(($(near "$S" 0.1414) * $(near "$V" "$(awk -v v="$V0" 'BEGIN{print v * 2}')") * $(near "$M" 0.0707)))" "me: music $S voice $V, friends $M"
 M=$(d "$TALK" 0 1.5 1000); S=$(d "$HUSH" 1.5 1.2 1000)
 check "speaking: the music steps back, and returns" "$(($(near "$M" 0.02475) * $(near "$S" 0.0707)))" "speaking $M quiet $S"
+M=$(d "$NEW" 0 1.5 1000)
+check "update: the new version goes on sharing, in the same window" "$([ "$U1" = "3 found True" ] && [ "$U2" = "99  True" ] && [ "$P0" = "$P1" ] && [ "$(near "$M" 0.0707)" = 1 ] && echo 1 || echo 0)" "$U1 / $U2 / friends $M"
 M=$(d "$CLOSED" 0 1.5 1000); S=$(e "$CLOSED" 0 1.5 1000)
 check "closed: everything is as before" "$([ "$LEFT2" = 0 ] && [ "$QUIT" = 0 ] && [ "$(over 0.001 "$M")" = 1 ] && [ "$(near "$S" "$S0")" = 1 ] && echo 1 || echo 0)" "friends $M me $S left $LEFT2 code $QUIT"
 echo "COST with speech: $(awk -v a="$C2" -v b="$C3" -v h="$(getconf CLK_TCK)" 'BEGIN{print (b - a) / h / 2 * 100}')% of one core"
