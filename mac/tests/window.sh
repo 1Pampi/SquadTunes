@@ -43,5 +43,17 @@ if os.path.exists(sys.argv[1]):
     json.dump(b, open(sys.argv[1], "w"))
 P
 defaults write io.github.1pampi.squadtunes programs -array Music; defaults write io.github.1pampi.squadtunes onlyFriends -bool false; defaults write io.github.1pampi.squadtunes clipWho -int 0; sleep 1
-start he; press "התחל שידור" > /dev/null; sleep 3; MOST=56000 picture hebrew; press "אפשרויות" > /dev/null; sleep 1; picture choices; alive "the end of the window test"
+start he; press "התחל שידור" > /dev/null; sleep 3; MOST=56000 picture hebrew; press "אפשרויות" > /dev/null; sleep 1; picture choices
+# Any size, as split screen makes it, and light or dark together with the Mac.
+size() { events -e "set size of window 1 to {$1, $2}" > /dev/null; sleep 1; events -e 'set s to size of window 1' -e 'return ((item 1 of s) as text) & " " & (item 2 of s)'; }
+mode() { osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1" 2>&1; sleep 3; picture mode > /dev/null; sips -z 1 1 -s format bmp "$T/mode.png" --out "$T/mode.bmp" > /dev/null; python3 -c "import struct,sys; b=open(sys.argv[1],'rb').read(); print(sum(b[struct.unpack('<I', b[10:14])[0]:][:3]) // 3)" "$T/mode.bmp"; }
+press "סגור" > /dev/null; sleep 1
+DARK=$(mode true); LIGHT=$(mode false); check "light and dark together with the Mac, at once" "$([ "$DARK" -lt 90 ] && [ "$LIGHT" -gt 170 ] && echo 1 || echo 0)" "dark $DARK light $LIGHT"
+HALF=$(size 430 700); HAS=$(texts); check "half a screen" "$([ "$HALF" = "430 700" ] && [[ "$HAS" == *"עצור שידור"* && "$HAS" == *"Music"* && "$HAS" == *"לוח צלילים"* ]] && echo 1 || echo 0)" "$HALF"; MOST=21000 picture half
+LEAST=$(size 100 100); check "never too small to use" "$([ "${LEAST% *}" = 400 ] && echo 1 || echo 0)" "$LEAST"
+WIDE=$(size 1000 700); check "wide again" "$([ "$WIDE" = "1000 700" ] && echo 1 || echo 0)" "$WIDE"
+size 430 420 > /dev/null; TALL=$(osascript -e 'tell application "Finder" to get item 4 of (get bounds of window of desktop)' 2>&1); events -e 'set position of window 1 to {20, 340}' > /dev/null; press "איך משתמשים?" > /dev/null; sleep 2
+SHEET=$(events -e 'set p to position of sheet 1 of window 1' -e 'set s to size of sheet 1 of window 1' -e 'return ((item 2 of p) + (item 2 of s)) as text'); check "the help stays on the screen" "$([ "$SHEET" -le "$TALL" ] && echo 1 || echo 0)" "$SHEET of $TALL"
+press "סגור" > /dev/null; sleep 1; PLACE=$(size 520 610); events -e 'set frontmost to true' -e 'keystroke "q" using command down' > /dev/null; sleep 1; press "לצאת" > /dev/null; sleep 2; start he
+AGAIN=$(events -e 'set s to size of window 1' -e 'return ((item 1 of s) as text) & " " & (item 2 of s)'); check "opens in the size it had" "$([ "$AGAIN" = "$PLACE" ] && echo 1 || echo 0)" "$PLACE -> $AGAIN"; alive "the end of the window test"
 exit $FAILED

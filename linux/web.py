@@ -239,6 +239,10 @@ class App:
             if value not in ("0", "1", "2"):
                 return None
             s.clip_who = int(value)
+        elif action == "look":
+            if value not in ("0", "1", "2"):
+                return None
+            s.look = int(value)
         elif action in ("keep", "duck", "cue", "auto_live"):
             setattr(s, action, on)
         elif action == "startup":
@@ -277,7 +281,7 @@ class App:
              "clips": [{"id": c["id"], "name": c["name"], "picture": c["picture"], "seconds": c["seconds"], "playing": c["id"] in playing} for c in self.board.list]}
         if not phone:
             r.update(pc=True, duck=s.duck, cue=s.cue, auto_live=s.auto_live, startup=self.startup.on(), check=e.hearing(), update=self.updater.state() if self.updater else None,
-                     clipVolume=round(s.clips * 100), clipWho=s.clip_who, command=self.command_line,
+                     clipVolume=round(s.clips * 100), clipWho=s.clip_who, look=s.look, command=self.command_line,
                      targets=[{"exe": t, "name": e.nice(t), "on": on} for t, on in e.voices()],
                      remote=s.remote, remoteProblem=self.remote_problem, code=qr.make(self.remote.link) if self.remote else [])
         return r

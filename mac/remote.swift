@@ -117,6 +117,6 @@ struct Phone: View {
             Button(say("סגור", "Close")) { model.phoneOpen = false }.buttonStyle(Key(fill: .live, ink: .ink))
         }
         .padding(18).frame(width: 360).background(Color.panel).foregroundStyle(Color.bright)
-        .environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight).preferredColorScheme(.dark)
+        .environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight)
     }
 }

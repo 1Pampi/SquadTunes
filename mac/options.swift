@@ -25,6 +25,7 @@ struct Options: View {
                         line(say("להתחיל לשדר לבד כשנפתח", "Start sharing when opened"), $model.autoLive)
                         if !model.startupProblem.isEmpty { Text(model.startupProblem).foregroundStyle(Color.dim).font(.footnote) }
                         Choice(titles: ["עברית", "English"], chosen: Binding { hebrew ? 0 : 1 } set: { model.speak(hebrew: $0 == 0) }, height: 34)
+                        Choice(titles: [say("כמו המק", "Like the Mac"), say("כהה", "Dark"), say("בהיר", "Light")], chosen: $model.theme, height: 34)
                     }
                     Card {
                         HStack {
@@ -52,7 +53,7 @@ struct Options: View {
             Button(say("סגור", "Close")) { model.optionsOpen = false }.buttonStyle(Key(fill: .live, ink: .ink))
         }
         .padding(18).frame(width: 440).background(Color.back).foregroundStyle(Color.bright)
-        .environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight).preferredColorScheme(.dark)
+        .environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight)
         .onDisappear { if keys.recording != nil { keys.finish() } }
     }
 
@@ -108,7 +109,7 @@ struct Help: View {
             Button(say("סגור", "Close")) { model.helpOpen = false }.buttonStyle(Key(fill: .live, ink: .ink))
         }
         .padding(18).frame(width: 460).background(Color.panel).foregroundStyle(Color.bright)
-        .environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight).preferredColorScheme(.dark)
+        .environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight)
     }
 
     private func step(_ n: Int, _ done: Bool, _ what: String, _ now: String) -> some View {

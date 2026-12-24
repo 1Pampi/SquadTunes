@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#121417">
 <title>SquadTunes</title>
 <style>
-:root { --back: #121417; --panel: #1c1f23; --line: #282c31; --raised: #32373d; --text: #f1efea; --dim: #a0a5a8; --live: #ff6b4a; --ink: #1c0e0a; --good: #4ede8c; color-scheme: dark; }
+:root { --back: #121417; --panel: #1c1f23; --line: #282c31; --raised: #32373d; --text: #f1efea; --dim: #a0a5a8; --live: #ff6b4a; --ink: #1c0e0a; --good: #4ede8c; --rest: #4a5057; --veil: #121417cc; color-scheme: dark; }
+:root[data-look=light] { --back: #f3f1ed; --panel: #ffffff; --line: #dcd8d1; --raised: #e4e0d9; --text: #1c1f23; --dim: #595e62; --live: #c43a18; --ink: #ffffff; --good: #0b7540; --rest: #b4aea4; --veil: #f3f1edd9; color-scheme: light; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--back); color: var(--text); font: 17px/1.4 system-ui, sans-serif; }
@@ -37,30 +38,31 @@ i::after { content: ""; position: absolute; top: 4px; inset-inline-start: 4px; w
 #clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; } #clips:empty { display: none; }
 .tile { position: relative; min-width: 0; }
 .tile > button:first-child { padding: 0; overflow: hidden; background: var(--raised); width: 100%; border: 2px solid transparent; display: block; } .tile > button[aria-pressed=true] { border-color: var(--live); }
-.tile b { display: grid; place-items: center; aspect-ratio: 16 / 9; font-size: 26px; background: #3a4e60 center / cover; } .tile span { display: block; padding: 8px 6px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.edit { position: absolute; top: 6px; inset-inline-end: 6px; width: 32px; height: 32px; border-radius: 9px; background: #121417cc; font-size: 15px; } .phone .edit { display: none; }
+.tile b { display: grid; place-items: center; aspect-ratio: 16 / 9; font-size: 26px; color: #f1efea; background: #3a4e60 center / cover; } .tile span { display: block; padding: 8px 6px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edit { position: absolute; top: 6px; inset-inline-end: 6px; width: 32px; height: 32px; border-radius: 9px; background: var(--veil); font-size: 15px; } .phone .edit { display: none; }
 .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }
 dialog { background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 16px; padding: 18px; width: min(620px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; }
 dialog::backdrop { background: #000a; } dialog > * + * { margin-top: 14px; }
 #wave { width: 100%; height: 110px; display: block; background: var(--back); border-radius: 12px; touch-action: none; cursor: ew-resize; }
-#face { display: grid; grid-template-columns: 160px 1fr; gap: 12px; align-items: start; } #faceNow { aspect-ratio: 16 / 9; border-radius: 12px; background: #3a4e60 center / cover; display: grid; place-items: center; font-size: 28px; }
+#face { display: grid; grid-template-columns: 160px 1fr; gap: 12px; align-items: start; } #faceNow { aspect-ratio: 16 / 9; border-radius: 12px; color: #f1efea; background: #3a4e60 center / cover; display: grid; place-items: center; font-size: 28px; }
 #movie { width: 100%; max-height: 260px; border-radius: 12px; background: #000; }
 #code { width: 210px; height: 210px; display: block; margin: 0 auto; border-radius: 12px; }
 code { display: block; direction: ltr; text-align: left; background: var(--back); border-radius: 8px; padding: 8px 10px; font-size: 14px; overflow-wrap: anywhere; margin-top: 6px; user-select: all; }
 @media (min-width: 820px) { .pc main { max-width: 980px; grid-template-columns: 1fr 1fr; } .pc header, .pc #live { grid-column: 1 / -1; } }
+@media (min-width: 1300px) { .pc main { max-width: 1180px; } }
 @media (max-width: 480px) { #face { grid-template-columns: 1fr; } .phone #clips { grid-template-columns: repeat(3, 1fr); } }
 .off main > :not(header) { opacity: .4; pointer-events: none; }
 button, .key { transition: transform .12s ease-out, filter .12s; } button:active:not(:disabled), .file:active { transform: scale(.97); }
 @media (hover: hover) { :is(.key, .file, #live, .tile > button:first-child):hover:not(:disabled) { filter: brightness(1.1); } }
 /* The light part slides to the choice. A browser that does not know :has keeps the simple one. */
 @supports selector(:has(a)) {
-  .pick { position: relative; --pad: 0px; --n: 2; --at: 0; --one: calc((100% - 2 * var(--pad) - (var(--n) - 1) * 6px) / var(--n)); } #who { --pad: 6px; } #clipwho { --n: 3; }
+  .pick { position: relative; --pad: 0px; --n: 2; --at: 0; --one: calc((100% - 2 * var(--pad) - (var(--n) - 1) * 6px) / var(--n)); } #who { --pad: 6px; } :is(#clipwho, #look) { --n: 3; }
   .pick:has(> :nth-child(2)[aria-pressed=true]) { --at: 1; } .pick:has(> :nth-child(3)[aria-pressed=true]) { --at: 2; }
   .pick:has(> [aria-pressed=true])::before { content: ""; position: absolute; top: var(--pad); bottom: var(--pad); width: var(--one); inset-inline-start: calc(var(--pad) + var(--at) * (var(--one) + 6px)); border-radius: 12px; background: var(--text); transition: inset-inline-start .24s cubic-bezier(.2, .9, .3, 1); }
   .pick button { position: relative; transition: color .16s, transform .12s; } .pick button[aria-pressed=true] { background: none; }
 }
 /* Another press stops it. Nothing moves while it plays. */
-.tile b { position: relative; } .tile > button[aria-pressed=true] b::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--text), var(--text)) center / 20px 20px no-repeat, #0008; }
+.tile b { position: relative; } .tile > button[aria-pressed=true] b::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#f1efea, #f1efea) center / 20px 20px no-repeat, #0008; }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } button:active:not(:disabled), .file:active { transform: none; } }
 #tests { grid-column: 1 / -1; margin: 0; } #steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; } #steps li { display: grid; grid-template-columns: 36px 1fr; gap: 0 12px; }
 #steps b { grid-row: span 2; width: 36px; height: 36px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; } #steps .done b { background: var(--good); color: var(--ink); } #steps small { color: var(--dim); font-size: 14px; }
@@ -109,6 +111,7 @@ button, .key { transition: transform .12s ease-out, filter .12s; } button:active
 <p class="hint" id="remoteNote"></p>
 <button class="key" id="newkey" hidden></button>
 <div class="pick" id="language"><button data-v="0">עברית</button><button data-v="1">English</button></div>
+<div class="pick" id="look"><button data-v="0"></button><button data-v="1"></button><button data-v="2"></button></div>
 <details><summary id="keysTitle"></summary><p class="hint" id="keysNote"></p><code id="keysList"></code></details>
 <p class="hint" id="version" role="status"></p>
 <div class="keys"><button class="key" id="update"></button><button class="key" id="share"></button></div>
@@ -131,7 +134,7 @@ const he = { start: "התחל שידור", stop: "עצור שידור", everyone
   more: "הגדרות", close: "סגור", quit: "לצאת מ־SquadTunes", duck: "להנמיך מוזיקה כשאני מדבר", keep: "לזכור את 30 השניות האחרונות", remote: "שלט מהטלפון", newkey: "קוד חדש, וניתוק כל הטלפונים", code: "קוד לסריקה בטלפון",
   remoteNote: "סרוק עם מצלמת הטלפון. הטלפון צריך להיות באותו אינטרנט ביתי. הקוד סודי: מי שסרק אותו יכול לשלוט ב־SquadTunes.", r_network: "המחשב לא מחובר לרשת ביתית.", r_port: "השלט לא נפתח. ייתכן שתוכנה אחרת תופסת את המקום שלו.",
   keysTitle: "מקשי קיצור", keysNote: "בהגדרות המקלדת של המחשב הוסף קיצור מותאם אישית, והדבק אחת מהפקודות: שידור, קטע לפי מספר או שם, עצירה, שמירת 30 שניות.",
-  cue: "צליל קטן בלחיצה על קיצור", startup: "לפתוח יחד עם המחשב", auto_live: "להתחיל לשדר לבד כשנפתח", check: "מה החברים שומעים?", check_record: "מקליט 5 שניות...", check_play: "עכשיו אתה שומע מה שהם שומעים", nobody: "אף משחק או שיחה לא משתמשים עכשיו במיקרופון.", how: "איך משתמשים?",
+  look0: "כמו המחשב", look1: "כהה", look2: "בהיר", cue: "צליל קטן בלחיצה על קיצור", startup: "לפתוח יחד עם המחשב", auto_live: "להתחיל לשדר לבד כשנפתח", check: "מה החברים שומעים?", check_record: "מקליט 5 שניות...", check_play: "עכשיו אתה שומע מה שהם שומעים", nobody: "אף משחק או שיחה לא משתמשים עכשיו במיקרופון.", how: "איך משתמשים?",
   share: "שיתוף לחברים", shared: "ההודעה הועתקה", again: "נסה שוב", message: "SquadTunes: חברים שומעים את המוזיקה שלי בזמן משחק. חינם, ל־Windows, למק וללינוקס.\nהורדה: ",
   version: "גרסת ניסיון ", update: "בדיקת עדכון", u_checking: "בודק...", u_newest: "יש לך את הגרסה הכי חדשה.", u_found: "יש גרסה חדשה: ", u_install: "לעדכן עכשיו", u_loading: "מוריד ובודק...", u_restart: "נפתח מחדש...", u_offline: "אין חיבור לשרת. נסה שוב.", u_damaged: "הקובץ לא תקין, לא עדכנתי.", u_failed: "העדכון לא הצליח. הגרסה שלך נשארה כמו שהיא.",
   steps: ["נגן שיר בדפדפן או בנגן", "סמן אותו תחת \"מה החברים ישמעו?\"", "היכנס לשיחה בדיסקורד או במשחק", "לחץ \"התחל שידור\"", "בדוק עם \"מה החברים שומעים?\""], h_playing: "מנגן עכשיו: ", h_silent: "כרגע שום דבר לא מנגן", h_none: "עוד לא סימנת כלום", h_other: "סימנת תוכנה שלא מנגנת עכשיו", h_chosen: "מסומן: ", h_joined: "מחובר: ", h_on: "השידור פועל", h_off: "השידור כבוי, אז החברים שומעים רק אותך", h_out: "מוזיקה יוצאת אל החברים עכשיו", h_not: "עוד לא יוצאת מוזיקה אל החברים",
@@ -145,7 +148,7 @@ const en = { start: "Start sharing", stop: "Stop sharing", everyone: "Everyone h
   more: "Settings", close: "Close", quit: "Quit SquadTunes", duck: "Lower music while I speak", keep: "Remember the last 30 seconds", remote: "Phone remote", newkey: "New code, disconnect all phones", code: "Code to scan with the phone",
   remoteNote: "Scan with the phone's camera. The phone must be on the same home network. The code is secret: whoever scans it can control SquadTunes.", r_network: "This computer is not in a home network.", r_port: "The remote did not start. Another program may be using its place.",
   keysTitle: "Shortcut keys", keysNote: "Add a custom shortcut in your system's keyboard settings and paste one of these commands: sharing, a clip by number or name, stop, keep 30 seconds.",
-  cue: "Small sound for shortcuts", startup: "Open with the computer", auto_live: "Start sharing when opened", check: "What do friends hear?", check_record: "Recording 5 seconds...", check_play: "Now you hear what they hear", nobody: "No game or call uses the microphone now.", how: "How to use?",
+  look0: "Like the computer", look1: "Dark", look2: "Light", cue: "Small sound for shortcuts", startup: "Open with the computer", auto_live: "Start sharing when opened", check: "What do friends hear?", check_record: "Recording 5 seconds...", check_play: "Now you hear what they hear", nobody: "No game or call uses the microphone now.", how: "How to use?",
   share: "Share with friends", shared: "Message copied", again: "Try again", message: "SquadTunes: friends hear my music while we play. Free, for Windows, Mac and Linux.\nDownload: ",
   version: "Trial version ", update: "Check for an update", u_checking: "Checking...", u_newest: "You have the newest version.", u_found: "There is a new version: ", u_install: "Update now", u_loading: "Downloading and checking...", u_restart: "Opening again...", u_offline: "Can't reach the server. Try again.", u_damaged: "The file is damaged, so nothing was updated.", u_failed: "The update did not work. Your version stays as it is.",
   steps: ["Play a song in a browser or player", "Turn it on under \"What will friends hear?\"", "Join a call in Discord or a game", "Press \"Start sharing\"", "Check with \"What do friends hear?\""], h_playing: "Playing now: ", h_silent: "Nothing is playing now", h_none: "Nothing is chosen yet", h_other: "The program you chose is not playing now", h_chosen: "Chosen: ", h_joined: "Connected: ", h_on: "Sharing is on", h_off: "Sharing is off, so friends hear only you", h_out: "Music is going out to friends now", h_not: "No music is going out to friends yet",
@@ -156,6 +159,17 @@ const $ = id => document.getElementById(id), RATE = 48000, LONGEST = 60;
 let words = navigator.language.startsWith("he") ? he : en, state = null, held = 0, stopped = false, asking = 0, pc = false;
 try { if (location.hash.length > 1) { localStorage.key1 = location.hash.slice(1); history.replaceState(null, "", "/"); } } catch (e) { }
 let key = ""; try { key = localStorage.key1 || ""; } catch (e) { }
+
+// Light or dark like the system, and at once when the system changes, unless the user chose here.
+const day = matchMedia("(prefers-color-scheme: light)");
+function dress() {
+  let mine = 0; try { if (state) localStorage.look = pc && state.look || 0; mine = +localStorage.look || 0; } catch (e) { mine = state && state.look || 0; }
+  const look = mine === 2 || !mine && day.matches ? "light" : "dark", root = document.documentElement;
+  if (root.dataset.look === look) return;
+  root.dataset.look = look; document.querySelector("meta[name=theme-color]").content = getComputedStyle(root).getPropertyValue("--back").trim();
+  if (state && $("editor").open) drawWave();
+}
+day.addEventListener("change", dress); dress();
 
 function problem(text) { document.body.classList.add("off"); $("status").className = ""; $("status").textContent = text; }
 const ask = (a, v, n, body, signal) => fetch("/do?a=" + a + "&v=" + encodeURIComponent(v ?? "") + "&n=" + encodeURIComponent(n ?? ""), { method: "POST", headers: { "X-Key": key }, body: body, signal: signal });
@@ -184,7 +198,7 @@ function rows(box, items, tell, note) {
 function draw() {
   words = state.english ? en : he; pc = !!state.pc;
   document.documentElement.lang = state.english ? "en" : "he"; document.documentElement.dir = state.english ? "ltr" : "rtl";
-  document.body.className = pc ? "pc" : "phone";
+  document.body.className = pc ? "pc" : "phone"; dress();
   for (const e of document.querySelectorAll(".forPc")) e.hidden = !pc;
   $("more").hidden = !pc;
   const sending = state.status === "sending";
@@ -203,6 +217,7 @@ function draw() {
   for (const id of ["how", "share"]) if (id !== "share" || !sharedAt) $(id).textContent = words[id];
   rows($("targets"), state.targets, "target", () => ""); $("noTargets").textContent = state.targets.length ? "" : words.noTargets;
   for (const b of $("clipwho").children) { b.textContent = words["who" + b.dataset.v]; b.setAttribute("aria-pressed", +b.dataset.v === state.clipWho); }
+  for (const b of $("look").children) { b.textContent = words["look" + b.dataset.v]; b.setAttribute("aria-pressed", +b.dataset.v === state.look); }
   for (const b of $("language").children) b.setAttribute("aria-pressed", (b.dataset.v === "1") === state.english);
   for (const id of switches) { $(id).children[0].textContent = words[id]; $(id).setAttribute("aria-checked", state[id]); }
   $("optionsTitle").textContent = words.more; $("editorTitle").textContent = words.editor; $("name").placeholder = words.name; $("name").setAttribute("aria-label", words.name);
@@ -281,7 +296,8 @@ function setLength() {
 }
 function drawWave() {
   const c = $("wave"), g = c.getContext("2d"), w = c.width = c.clientWidth * devicePixelRatio, h = c.height = c.clientHeight * devicePixelRatio, long = draft.samples.length / RATE;
-  draft.bars.forEach((b, i) => { const t = i / draft.bars.length * long; g.fillStyle = t >= draft.from && t <= draft.to ? "#ff6b4a" : "#4a5057"; const y = Math.max(2, b * h * .9); g.fillRect(i / draft.bars.length * w, (h - y) / 2, Math.max(1, w / draft.bars.length - 1), y); });
+  const css = getComputedStyle(document.documentElement), live = css.getPropertyValue("--live"), rest = css.getPropertyValue("--rest");
+  draft.bars.forEach((b, i) => { const t = i / draft.bars.length * long; g.fillStyle = t >= draft.from && t <= draft.to ? live : rest; const y = Math.max(2, b * h * .9); g.fillRect(i / draft.bars.length * w, (h - y) / 2, Math.max(1, w / draft.bars.length - 1), y); });
   $("times").textContent = (draft.to - draft.from).toFixed(1) + " " + words.seconds;
   $("fromText").textContent = words.from + ": " + draft.from.toFixed(2); $("toText").textContent = words.to + ": " + draft.to.toFixed(2);
 }
@@ -368,6 +384,7 @@ $("clipstop").onclick = () => act("clipstop");
 $("live").onclick = () => state && act("live", state.live ? 0 : 1);
 $("everyone").onclick = () => act("who", "everyone"); $("friends").onclick = () => act("who", "friends");
 for (const b of $("clipwho").children) b.onclick = () => act("clipwho", b.dataset.v);
+for (const b of $("look").children) b.onclick = () => act("look", b.dataset.v);
 for (const b of $("language").children) b.onclick = () => act("english", b.dataset.v);
 $("more").onclick = () => $("options").showModal(); $("close").onclick = () => $("options").close();
 for (const id of switches) $(id).onclick = () => act(id, state[id] ? 0 : 1);
