@@ -31,7 +31,7 @@
 | קיצורים באמצע משחק | ✓ | ✓ | דרך הגדרות המקלדת |
 | שירים מהטלפון בבלוטות׳ | רק אתם שומעים | אין | עוד לא נוסה |
 
-<img src="docs/mac-options.jpg" width="420" alt="האפשרויות של SquadTunes במק"> <img src="docs/linux.png" width="380" alt="החלון של SquadTunes בלינוקס">
+<img src="docs/mac.jpg" width="420" alt="החלון של SquadTunes במק"> <img src="docs/linux.png" width="380" alt="החלון של SquadTunes בלינוקס">
 
 ## התקנה ב־Windows
 
