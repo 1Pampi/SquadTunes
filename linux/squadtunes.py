@@ -21,7 +21,7 @@ import store
 import update
 import web
 
-VERSION, TRIAL = "1.8.0", 3  # the number of the release: linux-trial-3
+VERSION, TRIAL = "1.9.0", 4  # the number of the release: linux-trial-4
 HERE = os.path.dirname(os.path.realpath(__file__))
 FILES = ("squadtunes.py", "sound.py", "store.py", "web.py", "qr.py", "update.py", "window.html", "squadtunes.png")
 TOOLS = {"pw-dump": "pipewire", "pw-link": "pipewire", "pw-loopback": "pipewire", "pw-play": "pipewire", "pw-record": "pipewire", "pw-cli": "pipewire",

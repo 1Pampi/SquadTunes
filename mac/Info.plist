@@ -7,8 +7,8 @@
 <key>CFBundleExecutable</key><string>SquadTunes</string>
 <key>CFBundleIconFile</key><string>SquadTunes</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.8.0</string>
-<key>CFBundleVersion</key><string>3</string>
+<key>CFBundleShortVersionString</key><string>1.9.0</string>
+<key>CFBundleVersion</key><string>4</string>
 <key>SquadTunesReleases</key><string>https://api.github.com/repos/1Pampi/SquadTunes/releases?per_page=100</string>
 <key>SquadTunesFile</key><string>https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-NUMBER/SquadTunes-mac.zip</string>
 <key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Sound or video</string><key>CFBundleTypeRole</key><string>Viewer</string>

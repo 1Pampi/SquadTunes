@@ -8,6 +8,8 @@
 
 <img src="../docs/mac.jpg" width="640" alt="החלון של SquadTunes במק">
 
+<img src="../docs/mac-half.jpg" width="220" alt="אותו חלון בחצי מסך צר, במראה בהיר">
+
 ## התקנה, פעם אחת
 1. צריך macOS 14.4 ומעלה.
 2. התקן את [BlackHole 2ch](https://existential.audio/blackhole/), מיקרופון וירטואלי חינמי בקוד פתוח. במק אי אפשר להוסיף מוזיקה למיקרופון רגיל.
