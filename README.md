@@ -14,7 +14,7 @@
 |---|---|---|---|
 | **Windows 11** | **[⬇ `SquadTunes.exe`](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes.exe)** | גרסה מלאה | בהמשך הדף |
 | **מק** (macOS 14.4 ומעלה) | [⬇ `SquadTunes-mac.zip`](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-3/SquadTunes-mac.zip) | גרסת ניסיון | [הסבר ותמונות למק](mac/README.md) |
-| **לינוקס** (עם PipeWire) | [⬇ `SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-3/SquadTunes-linux.tar.gz) | גרסת ניסיון | [הסבר ותמונות ללינוקס](linux/README.md) |
+| **לינוקס** (עם PipeWire) | [⬇ `SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-4/SquadTunes-linux.tar.gz) | גרסת ניסיון | [הסבר ותמונות ללינוקס](linux/README.md) |
 
 גרסאות הניסיון עוד לא נוסו בשיחה אמיתית. במק כדאי לקרוא קודם את ההסבר, כי צריך להתקין גם מיקרופון וירטואלי.
 
@@ -28,7 +28,7 @@
 | שלט מהטלפון | ✓ | ✓ | ✓ |
 | "מה החברים שומעים?" ו"איך משתמשים?" | ✓ | ✓ | ✓ |
 | עדכון מתוך האפליקציה | ✓ | ✓ | ✓ |
-| מסך מפוצל, חלון בכל גודל, ומראה כהה או בהיר לפי המערכת | מגרסה 1.9.0 | מגרסת ניסיון 4 | מגרסת ניסיון 4 |
+| מסך מפוצל, חלון בכל גודל, ומראה כהה או בהיר לפי המערכת | ✓ | מגרסת ניסיון 4 | ✓ |
 | קיצורים באמצע משחק | ✓ | ✓ | דרך הגדרות המקלדת |
 | שירים מהטלפון בבלוטות׳ | רק אתם שומעים | אין | עוד לא נוסה |
 
@@ -120,7 +120,7 @@ Share the sound of one program with your friends through any voice chat, on Wind
 
 On Windows it works on the microphone and headphones you already use. Run `SquadTunes.exe` from the [latest release](../../releases/latest), press the setup button once and approve it. A small audio effect is added to your own microphone; no virtual device is created and nothing has to be chosen in Discord or in the game. English is available under Options.
 
-On Linux with PipeWire, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-3/SquadTunes-linux.tar.gz) and read [its instructions](linux/README.md#squadtunes-for-linux).
+On Linux with PipeWire, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-4/SquadTunes-linux.tar.gz) and read [its instructions](linux/README.md#squadtunes-for-linux).
 
 On a Mac, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-3/SquadTunes-mac.zip) and read [its instructions](mac/README.md#squadtunes-for-mac) first: it needs a virtual microphone.
 

@@ -13,7 +13,7 @@
 - Python 3.9 ומעלה (כבר מותקן כמעט תמיד) ודפדפן.
 
 ## התקנה
-הורד את [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-3/SquadTunes-linux.tar.gz), חלץ אותו, פתח מסוף בתיקייה שנוצרה והרץ:
+הורד את [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-4/SquadTunes-linux.tar.gz), חלץ אותו, פתח מסוף בתיקייה שנוצרה והרץ:
 
 ```
 python3 squadtunes.py --install
@@ -34,7 +34,7 @@ SquadTunes תופיע בתפריט התוכנות. לא צריך סיסמה. ל�
 
 סגירת החלון לא עוצרת את השידור. ליציאה: הגדרות, ואז "לצאת". בהגדרות אפשר גם לפתוח את SquadTunes יחד עם המחשב, ולהתחיל לשדר לבד.
 
-**מסך מפוצל ומראה (מגרסת ניסיון 4):** החלון מתאים את עצמו לכל גודל, גם בחצי מסך ליד המשחק. הוא כהה או בהיר לפי המחשב, ומתחלף יחד איתו. בהגדרות אפשר לבחור תמיד כהה או תמיד בהיר.
+**מסך מפוצל ומראה:** החלון מתאים את עצמו לכל גודל, גם בחצי מסך ליד המשחק. הוא כהה או בהיר לפי המחשב, ומתחלף יחד איתו. בהגדרות אפשר לבחור תמיד כהה או תמיד בהיר.
 
 **עדכון:** הגדרות, ואז "בדיקת עדכון". האפליקציה מורידה את הגרסה מכאן, בודקת שהקובץ זהה למה שפורסם, ונפתחת מחדש באותו חלון. היא מתחברת לאינטרנט רק כשלוחצים על הכפתור.
 
@@ -69,7 +69,7 @@ Friends in Discord, CS2 and any other call hear your music next to your voice, o
 
 **Needs:** PipeWire 0.3.65 or newer (Ubuntu 23.04, Debian 12, Fedora 38 and later), Python 3.9 or newer, and a browser.
 
-**Install:** download [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-3/SquadTunes-linux.tar.gz), unpack it, open a terminal in its folder and run `python3 squadtunes.py --install`. No password is needed. To remove it: `squadtunes --uninstall`.
+**Install:** download [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-4/SquadTunes-linux.tar.gz), unpack it, open a terminal in its folder and run `python3 squadtunes.py --install`. No password is needed. To remove it: `squadtunes --uninstall`.
 
 **Use:** play something and choose it under "What will friends hear?", join a call, and press "Start sharing". Discord and games appear by themselves; browsers and recorders are off until you turn them on. Closing the window does not stop sharing: quit from the settings.
 
@@ -77,7 +77,7 @@ Friends in Discord, CS2 and any other call hear your music next to your voice, o
 
 **Check and help:** "What do friends hear?" records five seconds and plays you exactly what they get; it is not kept. "How to use?" shows which step is missing. Settings can also open SquadTunes with the computer and start sharing by itself.
 
-**Split screen and look (from trial 4):** the window fits any size, also half a screen beside a game. It is light or dark like the system, and changes together with it; the settings can keep it always light or always dark.
+**Split screen and look:** the window fits any size, also half a screen beside a game. It is light or dark like the system, and changes together with it; the settings can keep it always light or always dark.
 
 **Update:** Settings, "Check for an update". It downloads the new version from here, checks that the file is the published one, and opens again in the same window. The internet is used only when you press the button.
 
