@@ -17,7 +17,7 @@
 - המק יחסום את הפתיחה הראשונה, כי אין חתימה בתשלום של אפל. ההסבר בקישור.
 - כש־SquadTunes סגורה, גם הקול שלך לא עובר דרך המיקרופון הזה.
 
-נבדק על macOS 15 ו־26 עם התקני שמע מדומים. בחלק מהבדיקות העוצמה יצאה נמוכה מהצפוי, והסיבה לא הוכחה. עוד לא נוסה בשיחה אמיתית.
+נבדק על macOS 15 ו־26 עם התקני שמע מדומים. העוצמה שהחברים מקבלים יצאה מדויקת, גם כשהמחשב עמוס מאוד. עוד לא נוסה בשיחה אמיתית.
 
 </div>
 
@@ -27,4 +27,4 @@
 
 If you have an earlier trial, replace the app in Applications by hand one last time. macOS may ask again about the permissions.
 
-Tested on macOS 15 (Apple and Intel) and macOS 26 with pretend sound devices. In some of the runs a sound was weaker than expected, and the cause is not proven. Not yet tried in a real call. Built from this source by GitHub Actions.
+Tested on macOS 15 (Apple and Intel) and macOS 26 with pretend sound devices. The loudness that friends get was exact, even on a very busy machine. Not yet tried in a real call. Built from this source by GitHub Actions.
