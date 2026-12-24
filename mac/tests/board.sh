@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."; T=$(mktemp -d); W=build/tool/tool; APP=build/SquadTunes
 . tests/common.sh
 D="defaults write io.github.1pampi.squadtunes"; KEPT="$HOME/Library/Application Support/SquadTunes/board/board.json"
 echo "== board and phone"
-$D programs -array player; $D clips -float 0.5; $D clipWho -int 0; $D volume -float 0.5; $D onlyFriends -bool false; $D mine -float 1; $D remote -bool true
+$D duck -bool false; $D programs -array player; $D clips -float 0.5; $D clipWho -int 0; $D volume -float 0.5; $D onlyFriends -bool false; $D mine -float 1; $D remote -bool true
 python3 - "$T/beep.wav" <<'P'
 import math, struct, sys, wave
 with wave.open(sys.argv[1], "wb") as w:

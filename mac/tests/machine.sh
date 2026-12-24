@@ -40,6 +40,7 @@ fi
 code=0
 bash mac/tests/board.sh || code=1
 bash mac/tests/window.sh || code=1
+bash mac/tests/more.sh || code=1
 bash mac/tests/real.sh "BlackHole 2ch" "BlackHole 64ch" || code=1
 bash mac/tests/real.sh "BlackHole 64ch" "BlackHole 2ch" || code=1
 exit $code

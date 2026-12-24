@@ -12,7 +12,7 @@ jobs:
       matrix:
         os: [macos-15, macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Build and prove
@@ -27,6 +27,6 @@ jobs:
       - name: Picture hebrew
         if: always() && matrix.os == 'macos-15-intel'
         run: python3 mac/tests/report.py hebrew mac/build/hebrew.jpg
-      - name: Picture board
+      - name: Picture options
         if: always() && matrix.os == 'macos-15-intel'
-        run: python3 mac/tests/report.py board mac/build/board.jpg
+        run: python3 mac/tests/report.py options mac/build/options.jpg

@@ -21,6 +21,10 @@ struct Levels {
     let clips: UnsafeMutablePointer<UnsafeMutablePointer<Clip>?> // four places
     let last: UnsafeMutablePointer<Float>, lastSize: Int // the last 30 seconds of the music, round and round
     var lastAt = 0
+    var duck = false, floor: Float = 0.001, hold: Float = 0 // is the user speaking? The same rules as on Windows
+    let rate: Float
+    let heard: UnsafeMutablePointer<Float>, heardSize: Int // a few seconds of exactly what friends get, only when the user asks
+    var heardAt: Int
 }
 
 @available(macOS 14.4, *)
@@ -42,10 +46,12 @@ final class Engine {
         clips.initialize(repeating: nil, count: 4)
         let last = UnsafeMutablePointer<Float>.allocate(capacity: max(1, size))
         last.initialize(repeating: 0, count: max(1, size))
-        levels.initialize(to: Levels(music: music, clips: clips, last: last, lastSize: max(1, size)))
+        let few = max(1, Int(friends.rate) * 5), heard = UnsafeMutablePointer<Float>.allocate(capacity: few)
+        heard.initialize(repeating: 0, count: few)
+        levels.initialize(to: Levels(music: music, clips: clips, last: last, lastSize: max(1, size), rate: Float(max(1, friends.rate)), heard: heard, heardSize: few, heardAt: few))
     }
 
-    deinit { stop(); levels.pointee.clips.deallocate(); levels.pointee.last.deallocate(); levels.deallocate() }
+    deinit { stop(); levels.pointee.clips.deallocate(); levels.pointee.last.deallocate(); levels.pointee.heard.deallocate(); levels.deallocate() }
 
     /// Friends hear it now. False: nobody listens, or four clips already play. samples: `RATE`, one channel.
     func play(_ samples: [Float], _ loud: Float) -> Int? {
@@ -72,10 +78,17 @@ final class Engine {
         let size = levels.pointee.lastSize, at = levels.pointee.lastAt, count = min(at, size)
         let s = (0..<count).map { levels.pointee.last[(at - count + $0) % size] }
         guard let first = s.firstIndex(where: { abs($0) > 0.001 }) else { return [] }
-        let heard = Array(s[first...]), step = friends.rate / 48000
-        if step == 1 { return heard }
-        return (0..<Int(Double(heard.count) / step)).map { heard[min(heard.count - 1, Int(Double($0) * step))] }
+        return usual(Array(s[first...]))
     }
+
+    private func usual(_ s: [Float]) -> [Float] {
+        let step = friends.rate / 48000
+        return step == 1 ? s : (0..<Int(Double(s.count) / step)).map { s[min(s.count - 1, Int(Double($0) * step))] }
+    }
+
+    /// Records what friends hear, for the user to check. It stays in memory, and the next time writes over it.
+    func listen() { levels.pointee.heardAt = 0 }
+    func heard() -> [Float] { let n = min(levels.pointee.heardAt, levels.pointee.heardSize); levels.pointee.heardAt = levels.pointee.heardSize; return usual((0..<n).map { levels.pointee.heard[$0] }) }
 
     static func find(_ programs: [String]) -> [AudioObjectID] {
         programs.isEmpty ? [] : Program.all.filter { p in programs.contains { $0.caseInsensitiveCompare(p.name) == .orderedSame } }.map(\.object).sorted()
@@ -141,8 +154,17 @@ final class Engine {
         let voiceFrames = Int(mic.mDataByteSize) / 4 / max(1, micWide), songFrames = Int(music.mDataByteSize) / 4 / max(1, musicWide)
         var musicTop: Float = 0, voiceTop: Float = 0
         let clips = levels.pointee.clips, places = (clips[0], clips[1], clips[2], clips[3])
+        if levels.pointee.duck, let v = voice, voiceFrames > 0 {
+            var sum: Float = 0
+            for f in 0..<voiceFrames { sum += v[f * micWide] * v[f * micWide] }
+            let level = (sum / Float(voiceFrames)).squareRoot(), seconds = Float(voiceFrames) / levels.pointee.rate, floor = levels.pointee.floor
+            levels.pointee.floor = level < floor ? max(level, 0.0002) : min(floor * (1 + 0.05 * seconds), 0.02)
+            levels.pointee.hold = level > max(levels.pointee.floor * 4, 0.004) ? 0.5 : max(0, levels.pointee.hold - seconds)
+        }
+        let back = (levels.pointee.duck && levels.pointee.hold > 0) || places.0 != nil || places.1 != nil || places.2 != nil || places.3 != nil
+        let wanted = levels.pointee.music * levels.pointee.width * (back ? 0.35 : 1)
         for f in 0..<frames {
-            levels.pointee.musicNow += (levels.pointee.music * levels.pointee.width - levels.pointee.musicNow) * 0.001
+            levels.pointee.musicNow += (wanted - levels.pointee.musicNow) * 0.001
             levels.pointee.voiceNow += (levels.pointee.voice - levels.pointee.voiceNow) * 0.001
             let v = voice != nil && f < voiceFrames ? voice![f * micWide] * levels.pointee.voiceNow : 0
             voiceTop = max(voiceTop, abs(v))
@@ -156,6 +178,7 @@ final class Engine {
                 musicTop = max(musicTop, abs(m))
                 out[f * wide + c] = max(-0.98, min(0.98, v + m + k))
             }
+            if levels.pointee.heardAt < levels.pointee.heardSize { levels.pointee.heard[levels.pointee.heardAt] = (out[f * wide] + out[f * wide + min(1, wide - 1)]) / 2; levels.pointee.heardAt += 1 }
         }
         levels.pointee.musicPeak = max(musicTop, levels.pointee.musicPeak * 0.95)
         levels.pointee.voicePeak = max(voiceTop, levels.pointee.voicePeak * 0.95)
