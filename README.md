@@ -13,7 +13,7 @@
 | מערכת | הורדה | מצב | הסבר |
 |---|---|---|---|
 | **Windows 11** | **[⬇ `SquadTunes.exe`](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes.exe)** | גרסה מלאה | בהמשך הדף |
-| **מק** (macOS 14.4 ומעלה) | [⬇ `SquadTunes-mac.zip`](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-3/SquadTunes-mac.zip) | גרסת ניסיון | [הסבר ותמונות למק](mac/README.md) |
+| **מק** (macOS 14.4 ומעלה) | [⬇ `SquadTunes-mac.zip`](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-4/SquadTunes-mac.zip) | גרסת ניסיון | [הסבר ותמונות למק](mac/README.md) |
 | **לינוקס** (עם PipeWire) | [⬇ `SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-4/SquadTunes-linux.tar.gz) | גרסת ניסיון | [הסבר ותמונות ללינוקס](linux/README.md) |
 
 גרסאות הניסיון עוד לא נוסו בשיחה אמיתית. במק כדאי לקרוא קודם את ההסבר, כי צריך להתקין גם מיקרופון וירטואלי.
@@ -28,7 +28,7 @@
 | שלט מהטלפון | ✓ | ✓ | ✓ |
 | "מה החברים שומעים?" ו"איך משתמשים?" | ✓ | ✓ | ✓ |
 | עדכון מתוך האפליקציה | ✓ | ✓ | ✓ |
-| מסך מפוצל, חלון בכל גודל, ומראה כהה או בהיר לפי המערכת | ✓ | מגרסת ניסיון 4 | ✓ |
+| מסך מפוצל, חלון בכל גודל, ומראה כהה או בהיר לפי המערכת | ✓ | ✓ | ✓ |
 | קיצורים באמצע משחק | ✓ | ✓ | דרך הגדרות המקלדת |
 | שירים מהטלפון בבלוטות׳ | רק אתם שומעים | אין | עוד לא נוסה |
 
@@ -122,7 +122,7 @@ On Windows it works on the microphone and headphones you already use. Run `Squad
 
 On Linux with PipeWire, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-4/SquadTunes-linux.tar.gz) and read [its instructions](linux/README.md#squadtunes-for-linux).
 
-On a Mac, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-3/SquadTunes-mac.zip) and read [its instructions](mac/README.md#squadtunes-for-mac) first: it needs a virtual microphone.
+On a Mac, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-4/SquadTunes-mac.zip) and read [its instructions](mac/README.md#squadtunes-for-mac) first: it needs a virtual microphone.
 
 The sound board plays short clips to your friends at the press of a key. Keep the last 30 seconds of what you shared, or cut a clip of up to a minute out of a song or a video, with a picture and a key of its own. Clips stay on your computer.
 

@@ -13,7 +13,7 @@
 ## התקנה, פעם אחת
 1. צריך macOS 14.4 ומעלה.
 2. התקן את [BlackHole 2ch](https://existential.audio/blackhole/), מיקרופון וירטואלי חינמי בקוד פתוח. במק אי אפשר להוסיף מוזיקה למיקרופון רגיל.
-3. הורד את [`SquadTunes-mac.zip`](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-3/SquadTunes-mac.zip), פתח אותו וגרור את SquadTunes לתיקיית היישומים.
+3. הורד את [`SquadTunes-mac.zip`](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-4/SquadTunes-mac.zip), פתח אותו וגרור את SquadTunes לתיקיית היישומים.
 4. פתח את SquadTunes. המק יחסום אותה בפעם הראשונה, כי אין לה חתימה בתשלום של אפל. אם אתה סומך על הקוד שכאן: הגדרות המערכת, פרטיות ואבטחה, ולמטה "פתח בכל זאת".
 5. אשר את המיקרופון ואת הקלטת שמע המערכת.
 6. בהגדרות השמע של דיסקורד או של המשחק בחר במיקרופון **BlackHole 2ch**. את האוזניות לא מחליפים.
@@ -26,8 +26,8 @@
 - "איך משתמשים?" מראה בזמן אמת איזה שלב חסר. "מה החברים שומעים?" מקליט חמש שניות ומשמיע לך בדיוק את מה שעובר אליהם. ההקלטה לא נשמרת.
 - המוזיקה נחלשת לבד כשאתה מדבר וכשקטע מתנגן. אפשר לכבות את הראשון באפשרויות.
 - באפשרויות אפשר גם לבחור מיקרופון, לפתוח את SquadTunes יחד עם המק, להתחיל לשדר לבד ולהחליף שפה.
-- **מסך מפוצל:** החלון מתאים את עצמו לכל גודל, גם בחצי מסך ובמסך מלא ליד המשחק, ונפתח בפעם הבאה באותו מקום ובאותו גודל (מגרסת ניסיון 4).
-- **כהה או בהיר:** מתחלף יחד עם המק. באפשרויות אפשר לבחור תמיד כהה או תמיד בהיר (מגרסת ניסיון 4).
+- **מסך מפוצל:** החלון מתאים את עצמו לכל גודל, גם בחצי מסך ובמסך מלא ליד המשחק, ונפתח בפעם הבאה באותו מקום ובאותו גודל.
+- **כהה או בהיר:** מתחלף יחד עם המק. באפשרויות אפשר לבחור תמיד כהה או תמיד בהיר.
 - נקודה ירוקה ליד הסמל בשורת התפריטים אומרת שהחברים שומעים.
 - **עדכון:** אפשרויות, ואז "בדיקת עדכון". האפליקציה מורידה את הגרסה מכאן, בודקת שהקובץ זהה למה שפורסם, ונפתחת מחדש. המק עשוי לשאול שוב על ההרשאות. היא מתחברת לאינטרנט רק כשלוחצים על הכפתור.
 - מק לא יכול לשמש רמקול בלוטות', ולכן שירים מהטלפון בבלוטות' אין כאן.
@@ -55,7 +55,7 @@ Friends hear a program next to your voice, in Discord or in a game. Your headpho
 
 1. You need macOS 14.4 or newer.
 2. Install [BlackHole 2ch](https://existential.audio/blackhole/), a free and open source virtual microphone. macOS can't add music to a regular microphone.
-3. Download [`SquadTunes-mac.zip`](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-3/SquadTunes-mac.zip), open it, and drag SquadTunes to Applications.
+3. Download [`SquadTunes-mac.zip`](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-4/SquadTunes-mac.zip), open it, and drag SquadTunes to Applications.
 4. Open SquadTunes. macOS blocks it the first time, because it has no paid signature from Apple. If you trust the source here: System Settings, Privacy & Security, and at the bottom Open Anyway.
 5. Allow the microphone and the recording of system audio.
 6. In the sound settings of Discord or the game choose the microphone **BlackHole 2ch**. Keep your headphones.
