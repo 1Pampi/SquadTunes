@@ -13,6 +13,8 @@ using SquadTunes;
 static class FitTest
 {
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr w, int cmd);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr w, int what);
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr w, int m, IntPtr a, IntPtr b);
     const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Instance;
     static void Pump(int ms) { var s = Stopwatch.StartNew(); while (s.ElapsedMilliseconds < ms) { Application.DoEvents(); Thread.Sleep(5); } }
     static object Field(object o, string n) { return o.GetType().GetField(n, Any).GetValue(o); }
@@ -81,6 +83,21 @@ static class FitTest
             f.ClientSize = new Size(900, 700); Call(f, "KeepPlace"); set.Save();
             var again = new Settings(ini); again.Load();
             if (again.Wide != f.Width || again.High != f.Height || again.Theme != set.Theme) Bad("size is not remembered: " + again.Wide + " " + again.High);
+            // Windows offers its places beside other windows only to a window with these two.
+            if ((GetWindowLong(f.Handle, -16) & 0x50000) != 0x50000) Bad("the window can't be placed by Windows");
+            // Windows says that a setting changed: the look follows, on the page that is open.
+            Call(f, "Page", Field(f, "board"));
+            set.Theme = 0;
+            bool dark = (bool)typeof(MainForm).GetMethod("SystemIsDark", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
+            SquadTunes.Look.Use(!dark); SendMessage(f.Handle, 0x1A, IntPtr.Zero, IntPtr.Zero); Pump(300);
+            if (SquadTunes.Look.Dark != dark || ((Panel)Field(f, "main")).BackColor != SquadTunes.Look.Back || !((Panel)Field(f, "board")).Visible) Bad("the look does not follow Windows");
+            if (Environment.GetEnvironmentVariable("CI") == "true") // seen on the screen, so only on a test machine
+            {
+                f.WindowState = FormWindowState.Maximized; Pump(200); f.WindowState = FormWindowState.Minimized; Pump(200); Call(f, "ShowUp"); Pump(200);
+                if (f.WindowState != FormWindowState.Maximized) Bad("a whole-screen window came back as " + f.WindowState);
+                Call(f, "KeepPlace"); if (!set.Full || set.Wide != f.RestoreBounds.Width) Bad("the whole screen is not remembered");
+                f.WindowState = FormWindowState.Normal; Pump(100);
+            }
             var watch = Stopwatch.StartNew(); for (int i = 0; i < 50; i++) f.ClientSize = new Size(800 + i * 4, 700); Console.WriteLine("one step of dragging the edge: " + watch.ElapsedMilliseconds / 50.0 + " ms");
         }
         Console.WriteLine((bad == 0 ? "PASS" : "FAIL") + " the window fits every size: " + seen + " controls looked at, scale " + args[2] + ", " + bad + " problems");
