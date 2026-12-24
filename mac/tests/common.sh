@@ -21,6 +21,7 @@ alive() {
   pgrep -x SquadTunes > /dev/null && echo "error? opened directly it stays open"; tail -5 "$T/words.txt" | cut -c1-280 | sed 's/^/error? says: /'
 }
 picture() {
+  events -e 'set position of window 1 to {20, 40}' > /dev/null; sleep 0.5 # all of it on the screen
   set -- "$1" $(events -e 'set p to position of window 1' -e 'set s to size of window 1' -e 'return ((item 1 of p) as text) & " " & (item 2 of p) & " " & (item 1 of s) & " " & (item 2 of s)')
   sudo killall UserNotificationCenter 2> /dev/null; sleep 0.5 # a question of the system must not hide the window
   screencapture -x -R "$2,$3,$4,$5" "$T/$1.png"

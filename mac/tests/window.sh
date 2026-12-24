@@ -42,6 +42,6 @@ if os.path.exists(sys.argv[1]):
     for c, name in zip(b, ["ניצחון!", "צחוק", "בום"]): c["name"] = name
     json.dump(b, open(sys.argv[1], "w"))
 P
-defaults write io.github.1pampi.squadtunes programs -array Music; sleep 1
-start he; press "התחל שידור" > /dev/null; sleep 3; MOST=42000 picture hebrew; alive "the end of the window test"
+defaults write io.github.1pampi.squadtunes programs -array Music; defaults write io.github.1pampi.squadtunes onlyFriends -bool false; defaults write io.github.1pampi.squadtunes clipWho -int 0; sleep 1
+start he; press "התחל שידור" > /dev/null; sleep 3; MOST=56000 picture hebrew; press "אפשרויות" > /dev/null; sleep 1; picture choices; alive "the end of the window test"
 exit $FAILED
