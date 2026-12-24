@@ -28,7 +28,8 @@ extension Color {
     @Published private(set) var playing: Set<String> = []
     @Published private(set) var boardNote = ""
     @Published var draft: Draft?
-    @Published var phoneOpen = false, helpOpen = false
+    @Published var phoneOpen = false
+    @Published var helpOpen = false
     @Published var optionsOpen = false { didSet { if optionsOpen { microphones = Device.all.filter { $0.inputs > 0 && !$0.name.hasPrefix("BlackHole 2ch") && !$0.name.hasPrefix("SquadTunes") }.map { ($0.uid, $0.name) } } } }
     @Published private(set) var check = "" // what do friends hear: record, play, nobody
     private(set) var microphones: [(uid: String, name: String)] = []
@@ -88,7 +89,14 @@ extension Color {
     /// A small sound for the user only: up for on, down for off.
     private func sing(_ up: Bool) {
         guard cue else { return }
-        beep = Board.player((up ? [660.0, 880] : [880.0, 660]).flatMap { f in (0..<3360).map { i in Float(0.08 * sin(2 * .pi * f * Double(i) / Double(RATE)) * min(1, Double(i) / 240, Double(3360 - i) / 480)) } })
+        var s: [Float] = []
+        for f in up ? [660.0, 880.0] : [880.0, 660.0] {
+            for i in 0..<3360 {
+                let t = Double(i), wave = sin(2 * Double.pi * f * t / Double(RATE)), edge = min(1.0, t / 240, (3360 - t) / 480)
+                s.append(Float(0.08 * wave * edge))
+            }
+        }
+        beep = Board.player(s)
         beep?.play()
     }
 
