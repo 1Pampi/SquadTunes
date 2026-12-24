@@ -1,0 +1,28 @@
+name: Mac trial
+on:
+  push:
+    tags: ['mac-trial-*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, for Apple and Intel processors
+        run: |
+          bash mac/build.sh
+          ditto -c -k --keepParent mac/build/SquadTunes.app SquadTunes-mac.zip
+      - name: The file that people download opens
+        run: |
+          mkdir out && ditto -x -k SquadTunes-mac.zip out
+          codesign --verify --deep --strict out/SquadTunes.app
+          [ "$(lipo -archs out/SquadTunes.app/Contents/MacOS/SquadTunes | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64" ]
+          open -n out/SquadTunes.app; sleep 8; pgrep -x SquadTunes; pkill -x SquadTunes
+      - name: Publish, without touching the newest Windows version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { cat mac/NOTES.md; echo; echo "SHA-256: \`$(shasum -a 256 SquadTunes-mac.zip | cut -d' ' -f1)\`"; } > notes.md
+          gh release create "$GITHUB_REF_NAME" SquadTunes-mac.zip --prerelease --latest=false --title "SquadTunes for Mac: trial ${GITHUB_REF_NAME##*-}" --notes-file notes.md

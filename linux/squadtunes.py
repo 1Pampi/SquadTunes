@@ -19,7 +19,7 @@ import sound
 import store
 import web
 
-VERSION = "1.8.0"
+VERSION = "1.8.0-linux-2"
 HERE = os.path.dirname(os.path.realpath(__file__))
 FILES = ("squadtunes.py", "sound.py", "store.py", "web.py", "qr.py", "window.html", "squadtunes.png")
 TOOLS = {"pw-dump": "pipewire", "pw-link": "pipewire", "pw-loopback": "pipewire", "pw-play": "pipewire", "pw-record": "pipewire", "pw-cli": "pipewire",
