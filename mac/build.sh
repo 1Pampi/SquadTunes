@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")"; mkdir -p build/tool
 A=build/SquadTunes.app/Contents; rm -rf build/SquadTunes.app; mkdir -p $A/MacOS $A/Resources build/icon.iconset
 for c in arm64 x86_64; do
-  swiftc -O -swift-version 5 -target $c-apple-macos14.4 audio.swift engine.swift window.swift board.swift remote.swift main.swift -o build/squadtunes-$c -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist &
+  swiftc -O -swift-version 5 -target $c-apple-macos14.4 audio.swift engine.swift window.swift board.swift remote.swift keys.swift options.swift update.swift main.swift -o build/squadtunes-$c -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist &
 done
 cp tests/tool.swift build/tool/main.swift
 swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos14.4" audio.swift build/tool/main.swift -o build/tool/tool -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist

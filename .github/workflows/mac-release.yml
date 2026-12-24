@@ -17,6 +17,7 @@ jobs:
       - name: The file that people download opens
         run: |
           mkdir out && ditto -x -k SquadTunes-mac.zip out
+          [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" out/SquadTunes.app/Contents/Info.plist)" = "${GITHUB_REF_NAME##*-}" ] # the update compares it
           codesign --verify --deep --strict out/SquadTunes.app
           [ "$(lipo -archs out/SquadTunes.app/Contents/MacOS/SquadTunes | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64" ]
           open -n out/SquadTunes.app; sleep 8; pgrep -x SquadTunes; pkill -x SquadTunes

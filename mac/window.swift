@@ -2,9 +2,10 @@
 import AppKit
 import AVFoundation
 import CoreAudio
+import ServiceManagement
 import SwiftUI
 
-let hebrew = (UserDefaults.standard.string(forKey: "language") ?? Locale.preferredLanguages.first ?? "en").hasPrefix("he")
+var hebrew = (UserDefaults.standard.string(forKey: "language") ?? Locale.preferredLanguages.first ?? "en").hasPrefix("he")
 func say(_ he: String, _ en: String) -> String { hebrew ? he : en }
 
 extension Color {
@@ -28,14 +29,28 @@ extension Color {
     @Published private(set) var boardNote = ""
     @Published var draft: Draft?
     @Published var phoneOpen = false
+    @Published var helpOpen = false
+    @Published var optionsOpen = false { didSet { if optionsOpen { microphones = Device.all.filter { $0.inputs > 0 && !$0.name.hasPrefix("BlackHole 2ch") && !$0.name.hasPrefix("SquadTunes") }.map { ($0.uid, $0.name) } } } }
+    @Published private(set) var check = "" // what do friends hear: record, play, nobody
+    private(set) var microphones: [(uid: String, name: String)] = []
+    @Published var microphone = UserDefaults.standard.string(forKey: "microphone") ?? "" { didSet { UserDefaults.standard.set(microphone, forKey: "microphone"); look() } }
+    @Published var duck = Model.flag("duck", true) { didSet { UserDefaults.standard.set(duck, forKey: "duck"); engine?.levels.pointee.duck = duck } }
+    @Published var cue = Model.flag("cue", true) { didSet { UserDefaults.standard.set(cue, forKey: "cue") } }
+    @Published var autoLive = Model.flag("autoLive", false) { didSet { UserDefaults.standard.set(autoLive, forKey: "autoLive") } }
+    @Published var startup = SMAppService.mainApp.status == .enabled { didSet { if startup != oldValue { openWithTheMac() } } }
+    @Published private(set) var startupProblem = ""
+    let keys = Shortcuts(), updater = Updater()
+    var changed: () -> Void = {}, retitle: () -> Void = {}
+    private var checkPlayer: AVAudioPlayer?, checkTimer: Timer?, beep: AVAudioPlayer?
+    private static func flag(_ name: String, _ usual: Bool) -> Bool { UserDefaults.standard.object(forKey: name) == nil ? usual : UserDefaults.standard.bool(forKey: name) }
     @Published var remoteOn = UserDefaults.standard.bool(forKey: "remote") { didSet { UserDefaults.standard.set(remoteOn, forKey: "remote"); keepRemote() } }
     @Published private(set) var remoteLink: String?
     @Published private(set) var remoteProblem = ""
     let board = Board(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("SquadTunes/board"))
     private struct Sound { let place: Int?, player: AVAudioPlayer?, until: Date }
     private var sounds: [String: Sound] = [:], remote: Remote?, phoneStatus = "off", ticks = 0
-    @Published var sharing = false { didSet { look() } }
-    @Published var onlyFriends = UserDefaults.standard.bool(forKey: "onlyFriends") { didSet { UserDefaults.standard.set(onlyFriends, forKey: "onlyFriends"); look() } }
+    @Published var sharing = false { didSet { look(); changed() } }
+    @Published var onlyFriends = UserDefaults.standard.bool(forKey: "onlyFriends") { didSet { UserDefaults.standard.set(onlyFriends, forKey: "onlyFriends"); look(); changed() } }
     @Published var volume = UserDefaults.standard.object(forKey: "volume") as? Double ?? 0.5 { didSet { UserDefaults.standard.set(volume, forKey: "volume"); engine?.levels.pointee.music = Float(volume) } }
     @Published var mine = UserDefaults.standard.object(forKey: "mine") as? Double ?? 1 { didSet { UserDefaults.standard.set(mine, forKey: "mine"); keepMine() } }
     private let own = Own()
@@ -49,7 +64,79 @@ extension Color {
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated { self.tick() } }
         timer?.tolerance = 0.3
         if remoteOn { keepRemote() }
+        updater.inCall = { [weak self] in self?.listeners.isEmpty == false }
+        updater.sharing = { [weak self] in self?.sharing == true }
+        keys.begin { [weak self] in self?.shortcut($0) }
+        // After an update the sharing goes on.
+        let again = UserDefaults.standard.bool(forKey: "again")
+        UserDefaults.standard.removeObject(forKey: "again")
+        if (again || autoLive) && !chosen.isEmpty { sharing = true } else { look() }
+    }
+
+    /// From anywhere, also while a game is in front.
+    private func shortcut(_ name: String) {
+        switch name {
+        case "toggle": if sharing || !chosen.isEmpty { sharing.toggle() }; sing(sharing)
+        case "who": onlyFriends.toggle(); sing(!onlyFriends)
+        case "louder": volume = min(1, volume + 0.05)
+        case "quieter": volume = max(0, volume - 0.05)
+        case "keep": sing(saveLast() != nil)
+        case "stop": stopClips()
+        default: if board.find(name) != nil { play(name) }
+        }
+    }
+
+    /// A small sound for the user only: up for on, down for off.
+    private func sing(_ up: Bool) {
+        guard cue else { return }
+        var s: [Float] = []
+        for f in up ? [660.0, 880.0] : [880.0, 660.0] {
+            for i in 0..<3360 {
+                let t = Double(i), wave = sin(2 * Double.pi * f * t / Double(RATE)), edge = min(1.0, t / 240, (3360 - t) / 480)
+                s.append(Float(0.08 * wave * edge))
+            }
+        }
+        beep = Board.player(s)
+        beep?.play()
+    }
+
+    /// Records five seconds of what friends hear and plays them to the user. A second press stops.
+    func hear() {
+        checkTimer?.invalidate()
+        checkPlayer?.stop()
+        checkPlayer = nil
+        if check == "record" || check == "play" { check = ""; return }
+        guard let e = engine, e.running, !listeners.isEmpty else { check = "nobody"; later(4) { self.check = "" }; return }
+        e.listen()
+        check = "record"
+        later(5.2) {
+            let s = self.engine?.heard() ?? []
+            guard !s.isEmpty, let p = Board.player(s) else { self.check = ""; return }
+            self.checkPlayer = p
+            self.check = "play"
+            p.play()
+            self.later(p.duration + 0.2) { self.check = ""; self.checkPlayer = nil }
+        }
+    }
+
+    private func later(_ seconds: Double, _ work: @escaping @MainActor () -> Void) {
+        checkTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { _ in MainActor.assumeIsolated { work() } }
+    }
+
+    private func openWithTheMac() {
+        startupProblem = ""
+        do { if startup { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch {
+            startupProblem = say("המק לא אישר. גרור את SquadTunes לתיקיית היישומים, או הוסף אותה בהגדרות המערכת, כללי, פריטי התחברות.", "macOS did not allow it. Drag SquadTunes to Applications, or add it in System Settings, General, Login Items.")
+            if startup { startup = false }
+        }
+    }
+
+    func speak(hebrew yes: Bool) {
+        hebrew = yes
+        UserDefaults.standard.set(yes ? "he" : "en", forKey: "language")
+        objectWillChange.send()
         look()
+        retitle()
     }
 
     private func watch(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) {
@@ -97,7 +184,7 @@ extension Color {
 
     func edit(file: URL) { draft = Draft(id: "", name: String(file.deletingPathExtension().lastPathComponent.prefix(40)), url: file, picture: nil) }
     func edit(saved: Saved) { draft = Draft(id: saved.id, name: saved.name, url: board.sound(saved.id), picture: board.picture(saved.id)) }
-    func closeEditor() { draft?.quiet(); draft = nil }
+    func closeEditor() { if keys.recording != nil { keys.finish() }; draft?.quiet(); draft = nil }
 
     func keep(_ d: Draft) {
         stopClips()
@@ -177,10 +264,12 @@ extension Color {
         defer { keepMine(); looking = false }
         guard let friends = Device.named("BlackHole 2ch") else { engine?.stop(); engine = nil; listeners = []; return show(.blackhole, "", false, []) }
         if friends.id != watched { watched = friends.id; watch(friends.id, kAudioDevicePropertyDeviceIsRunningSomewhere) }
-        if engine?.friends.id != friends.id { engine?.stop(); engine = Engine(friends: friends, programs: [], onlyFriends: onlyFriends, music: Float(volume)) }
+        if engine?.friends.id != friends.id { engine?.stop(); engine = Engine(friends: friends, programs: [], onlyFriends: onlyFriends, music: Float(volume)); engine!.levels.pointee.duck = duck }
         let all = Program.all, hearing = all.filter { $0.listens(to: friends) }
         listeners = Array(Set(hearing.map(\.name))).sorted()
         let list = programs(all, except: Set(listeners))
+        // Opening the sound before the answer would freeze the window until the user answers.
+        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { engine?.stop(); return show(.nothing, say("אשר למק את השימוש במיקרופון", "Allow the microphone when macOS asks"), false, list) }
         if AVCaptureDevice.authorizationStatus(for: .audio) == .denied { engine?.stop(); return show(.microphone, "", false, list) }
         engine!.programs = sharing ? chosen.filter { !listeners.contains($0) } : []
         engine!.onlyFriends = onlyFriends
@@ -213,7 +302,7 @@ extension Color {
     private func show(_ need: Need, _ status: String, _ good: Bool, _ rows: [Row]) {
         if self.need != need { self.need = need }
         if self.status != status { self.status = status }
-        if self.good != good { self.good = good }
+        if self.good != good { self.good = good; changed() }
         phoneStatus = !sharing ? (chosen.isEmpty ? "choose" : "off") : listeners.isEmpty ? "noone" : chosen.isEmpty ? "choose" : engine?.running != true ? "nosound" : good ? "sending" : "silent"
         if self.rows != rows { self.rows = rows }
         if quiet != (silence > 4) { quiet = silence > 4 }
@@ -276,7 +365,10 @@ struct Main: View {
                 HStack {
                     Text(verbatim: "SquadTunes").font(.system(size: 22, weight: .bold))
                     Spacer()
-                    if model.need == .nothing { Button(say("שלט מהטלפון", "Phone remote")) { model.phoneOpen = true }.buttonStyle(Key(height: 34)).frame(width: 130) }
+                    if model.need == .nothing { 
+                        Button(say("שלט מהטלפון", "Phone remote")) { model.phoneOpen = true }.buttonStyle(Key(height: 34)).frame(width: 130)
+                        Button(say("אפשרויות", "Options")) { model.optionsOpen = true }.buttonStyle(Key(height: 34)).frame(width: 110)
+                    }
                 }
                 if model.need == .nothing {
                     HStack(spacing: 7) {
@@ -291,6 +383,10 @@ struct Main: View {
             case .nothing:
                 Button(model.sharing ? say("עצור שידור", "Stop sharing") : say("התחל שידור", "Start sharing")) { model.sharing.toggle() }
                     .buttonStyle(Key(fill: model.sharing ? .raised : .live, ink: model.sharing ? .bright : .ink, height: 64, font: .system(size: 20, weight: .bold)))
+                HStack(spacing: 14) {
+                    Button(checking) { model.hear() }.buttonStyle(Key())
+                    Button(say("איך משתמשים?", "How to use?")) { model.helpOpen = true }.buttonStyle(Key())
+                }
                 HStack(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 14) { controls }.frame(width: 404)
                     BoardCard(model: model, board: model.board).frame(width: 404)
@@ -299,8 +395,19 @@ struct Main: View {
         }
         .padding(18).frame(width: model.need == .nothing ? 858 : 440).frame(maxHeight: .infinity, alignment: .top)
         .background(Color.back).foregroundStyle(Color.bright).environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight).preferredColorScheme(.dark)
-        .sheet(item: $model.draft) { Editor(draft: $0, model: model) }
+        .sheet(item: $model.draft) { Editor(draft: $0, model: model, keys: model.keys) }
         .sheet(isPresented: $model.phoneOpen) { Phone(model: model) }
+        .sheet(isPresented: $model.optionsOpen) { Options(model: model, keys: model.keys, updater: model.updater) }
+        .sheet(isPresented: $model.helpOpen) { Help(model: model) }
+    }
+
+    private var checking: String {
+        switch model.check {
+        case "record": return say("מקליט 5 שניות...", "Recording 5 seconds...")
+        case "play": return say("עכשיו אתה שומע מה שהם שומעים", "Now you hear what they hear")
+        case "nobody": return say("אף משחק או שיחה לא משתמשים עכשיו במיקרופון", "No game or call uses the microphone now")
+        default: return say("מה החברים שומעים?", "What do friends hear?")
+        }
     }
 
     private var missing: some View {
@@ -382,10 +489,33 @@ struct Main: View {
         window.backgroundColor = NSColor(Color.back)
         window.isReleasedWhenClosed = false
         window.center()
-        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "music.note", accessibilityDescription: "SquadTunes")
         item.menu = NSMenu()
         item.menu!.delegate = self
+        item.button?.imagePosition = .imageLeading
+        model.changed = { [weak self] in self?.mark() }
+        model.retitle = { [weak self] in self?.words() }
+        model.updater.close = { [weak self] in self?.leave() }
+        words()
+        model.begin()
+        // Opened by the Mac itself when it starts: only the icon.
+        let e = NSAppleEventManager.shared().currentAppleEvent
+        if e?.eventID == kAEOpenApplication && e?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem { return }
+        open()
+    }
+
+    /// A green point beside the icon: friends hear you now.
+    private func mark() { item.button?.attributedTitle = NSAttributedString(string: model.good ? "●" : "", attributes: [.foregroundColor: NSColor.systemGreen, .font: NSFont.systemFont(ofSize: 9)]) }
+
+    /// For the update, which was already asked for.
+    private func leave() {
+        model.optionsOpen = false
+        for w in NSApp.windows { w.preventsApplicationTerminationWhenModal = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NSApp.terminate(nil) }
+    }
+
+    private func words() {
         let bar = NSMenu(), app = NSMenuItem()
         app.submenu = NSMenu()
         app.submenu!.addItem(withTitle: say("לצאת מ־SquadTunes", "Quit SquadTunes"), action: #selector(NSApplication.terminate), keyEquivalent: "q")
@@ -399,14 +529,15 @@ struct Main: View {
         }
         bar.addItem(edit)
         NSApp.mainMenu = bar
-        model.begin()
-        open()
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.addItem(withTitle: say("לפתוח את החלון", "Open the window"), action: #selector(open), keyEquivalent: "").target = self
         menu.addItem(withTitle: model.sharing ? say("עצור שידור", "Stop sharing") : say("התחל שידור", "Start sharing"), action: #selector(toggle), keyEquivalent: "").target = self
+        let only = menu.addItem(withTitle: say("רק החברים שומעים", "Only friends hear"), action: #selector(who), keyEquivalent: "")
+        only.target = self
+        only.state = model.onlyFriends ? .on : .off
         menu.addItem(.separator())
         menu.addItem(withTitle: say("לצאת מ־SquadTunes", "Quit SquadTunes"), action: #selector(NSApplication.terminate), keyEquivalent: "")
     }
@@ -414,6 +545,7 @@ struct Main: View {
     @objc func open() { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
     func application(_ app: NSApplication, open urls: [URL]) { if window != nil { open() }; if let u = urls.first(where: \.isFileURL) { model.edit(file: u) } } // dropped on the icon
     @objc func toggle() { model.sharing.toggle() }
+    @objc func who() { model.onlyFriends.toggle() }
     // Closing the window must not cut the voice in the middle of a call.
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { open(); return true }

@@ -17,15 +17,15 @@ hears() { # is there a permission to listen? 700 Hz goes into the pretend microp
 hears
 # The programs that started this script, because the system asks about them and not about the script.
 P=$$; WHO=/usr/libexec/sshd-keygen-wrapper; while [ "$P" -gt 1 ]; do WHO="$WHO $(ps -o comm= -p "$P" | tr ' ' '?')"; P=$(ps -o ppid= -p "$P" | tr -d ' '); done
-WHO="$WHO $PWD/$T $PWD/mac/build/SquadTunes.app/Contents/MacOS/SquadTunes"
+WHO="$WHO $PWD/$T $PWD/mac/build/SquadTunes.app/Contents/MacOS/SquadTunes $PWD/mac/build/apps/SquadTunes.app/Contents/MacOS/SquadTunes"
 for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
   for w in $WHO; do case $w in /*) for s in kTCCServiceMicrophone kTCCServiceAudioCapture kTCCServiceAccessibility; do
-    sudo sqlite3 "$db" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) values ('$s', '$w', 1, 2, 4, 1, 0, 'UNUSED', 0);"
+    sudo sqlite3 -cmd ".timeout 8000" "$db" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) values ('$s', '$w', 1, 2, 4, 1, 0, 'UNUSED', 0);"
   done;; esac; done
   for s in kTCCServiceMicrophone kTCCServiceAudioCapture; do
-    sudo sqlite3 "$db" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) values ('$s', 'io.github.1pampi.squadtunes', 0, 2, 4, 1, 0, 'UNUSED', 0);"
+    sudo sqlite3 -cmd ".timeout 8000" "$db" "insert or replace into access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) values ('$s', 'io.github.1pampi.squadtunes', 0, 2, 4, 1, 0, 'UNUSED', 0);"
   done
-  sudo sqlite3 "$db" "create temp table t as select * from access where service='kTCCServiceMicrophone'; update t set service='kTCCServiceAudioCapture'; insert or replace into access select * from t;"
+  sudo sqlite3 -cmd ".timeout 8000" "$db" "create temp table t as select * from access where service='kTCCServiceMicrophone'; update t set service='kTCCServiceAudioCapture'; insert or replace into access select * from t; update t set service='kTCCServiceAccessibility', indirect_object_identifier='UNUSED'; insert or replace into access select * from t;"
 done
 sudo killall tccd; sudo killall UserNotificationCenter 2> /dev/null; sleep 1 # and close the questions that were already answered above
 if ! hears; then
@@ -33,9 +33,14 @@ if ! hears; then
   sudo log show --last 1m --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null | grep -iE "tool|responsible|microphone" | cut -c1-600 | tail -25
   exit 1
 fi
+if ! $T texts "$$" > "$TMPDIR/may" 2>&1 && grep -q "no permission" "$TMPDIR/may"; then
+  echo "No permission to press buttons on this machine."
+  sudo log show --last 1m --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null | grep -i accessibility | cut -c1-500 | tail -8
+fi
 code=0
 bash mac/tests/board.sh || code=1
 bash mac/tests/window.sh || code=1
+bash mac/tests/more.sh || code=1
 bash mac/tests/real.sh "BlackHole 2ch" "BlackHole 64ch" || code=1
 bash mac/tests/real.sh "BlackHole 64ch" "BlackHole 2ch" || code=1
 exit $code

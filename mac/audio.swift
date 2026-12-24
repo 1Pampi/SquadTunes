@@ -54,6 +54,7 @@ struct Device {
     static var headphones: Device? { usual(kAudioHardwarePropertyDefaultOutputDevice) }
     /// Not a virtual one: whoever made BlackHole the usual microphone still has a real one.
     static var microphone: Device? {
+        if let c = UserDefaults.standard.string(forKey: "microphone"), !c.isEmpty, let d = all.first(where: { $0.uid == c && $0.inputs > 0 }) { return d }
         let usual = usual(kAudioHardwarePropertyDefaultInputDevice)
         if let u = usual, !u.name.hasPrefix("BlackHole 2ch") { return u }
         return all.first { $0.inputs > 0 && ![kAudioDeviceTransportTypeVirtual, kAudioDeviceTransportTypeAggregate].contains(value($0.id, kAudioDevicePropertyTransportType, UInt32(0)) ?? 0) }

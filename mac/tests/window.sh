@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."; T=$(mktemp -d); W=build/tool/tool; APP=build/SquadTunes
 if [ "${1:-}" = first ]; then start he; picture missing; exit 0; fi
 
 cp $W "$T/player"; $W usual "BlackHole 16ch" "BlackHole 64ch"
-for s in "volume -float 0.5" "mine -float 1" "remote -bool false" "onlyFriends -bool false"; do defaults write io.github.1pampi.squadtunes $s; done; defaults delete io.github.1pampi.squadtunes programs 2> /dev/null
+for s in "duck -bool false" "volume -float 0.5" "mine -float 1" "remote -bool false" "onlyFriends -bool false"; do defaults write io.github.1pampi.squadtunes $s; done; defaults delete io.github.1pampi.squadtunes programs 2> /dev/null
 $W tone "BlackHole 16ch" 700 0.1 90 & "$T/player" tone "BlackHole 64ch" 1000 0.2 90 &
 start en
 A=$(pgrep -x SquadTunes); check "nobody listens: it waits, and the microphone is closed" "$([[ "$(texts)" == *"Ready to share"* ]] && echo 1 || echo 0)" "$(texts | cut -c1-60)"

@@ -214,6 +214,7 @@ enum Reader {
 struct Editor: View {
     @ObservedObject var draft: Draft
     @ObservedObject var model: Model
+    @ObservedObject var keys: Shortcuts
     @State private var sure = false
     private var ready: Bool { !draft.bars.isEmpty }
 
@@ -240,6 +241,8 @@ struct Editor: View {
                     if draft.picture != nil { Button(say("בלי תמונה", "No picture")) { draft.setPicture(nil) }.buttonStyle(Key(height: 34)) }
                 }
             }
+            if !draft.id.isEmpty { HStack { Text(say("מקש", "Key")); Spacer(); KeyButton(keys: keys, name: draft.id, title: say("מקש", "Key")).frame(width: 170) } }
+            if !keys.note.isEmpty { Text(keys.note).foregroundStyle(Color.dim).font(.footnote).fixedSize(horizontal: false, vertical: true) }
             if let f = draft.film, f > 0 {
                 Text(say("תמונה מתוך הסרטון: הזז לרגע שאתה רוצה", "Picture from the video: move to the moment you want")).foregroundStyle(Color.dim).font(.footnote)
                 Slider(value: $draft.moment, in: 0...f).tint(.live).environment(\.layoutDirection, .leftToRight).accessibilityLabel(say("רגע בסרטון", "Moment in the video"))
@@ -254,7 +257,7 @@ struct Editor: View {
                     Button(say("הזז אחורה", "Move back")) { model.board.move(draft.id, -1) }.buttonStyle(Key())
                     Button(say("הזז קדימה", "Move forward")) { model.board.move(draft.id, 1) }.buttonStyle(Key())
                     Button(sure ? say("ללחוץ שוב כדי למחוק", "Press again to delete") : say("מחק", "Delete")) {
-                        if sure { model.stopClips(); model.board.remove(draft.id); model.closeEditor() } else { sure = true }
+                        if sure { model.stopClips(); model.board.remove(draft.id); keys.forget(draft.id); model.closeEditor() } else { sure = true }
                     }.buttonStyle(Key())
                 }
             }

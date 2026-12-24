@@ -14,6 +14,8 @@
 
 יש לך מק? [גרסת הניסיון למק](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-2/SquadTunes-mac.zip), ו[ההסבר שלה](mac/README.md). כדאי לקרוא אותו קודם, כי במק צריך להתקין גם מיקרופון וירטואלי.
 
+יש לך מק? [גרסת הניסיון למק](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-2/SquadTunes-mac.zip), ו[ההסבר שלה](mac/README.md). כדאי לקרוא אותו קודם, כי במק צריך להתקין גם מיקרופון וירטואלי.
+
 ## התקנה
 
 1. מורידים את [`SquadTunes.exe`](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes.exe) ופותחים. ייתכן ש־Windows יזהיר מפני מפרסם לא מוכר, כי הקובץ לא חתום. הוא נבנה מהקוד שכאן על ידי GitHub, וקוד האימות שלו מופיע בעמוד ההורדה.
@@ -89,6 +91,8 @@
 Share the sound of one program with your friends through any voice chat, on the microphone and headphones you already use. Run `SquadTunes.exe` from the [latest release](../../releases/latest), press the setup button once and approve it. A small audio effect is added to your own microphone; no virtual device is created and nothing has to be chosen in Discord or in the game. English is available under Options.
 
 On Linux with PipeWire, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-2/SquadTunes-linux.tar.gz) and read [its instructions](linux/README.md#squadtunes-for-linux).
+
+On a Mac, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-2/SquadTunes-mac.zip) and read [its instructions](mac/README.md#squadtunes-for-mac) first: it needs a virtual microphone.
 
 On a Mac, try the [trial version](https://github.com/1Pampi/SquadTunes/releases/download/mac-trial-2/SquadTunes-mac.zip) and read [its instructions](mac/README.md#squadtunes-for-mac) first: it needs a virtual microphone.
 
