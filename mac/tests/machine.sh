@@ -7,6 +7,7 @@ cd "$(dirname "$0")/../.."
 sw_vers -productVersion
 bash mac/build.sh || exit 1
 bash mac/tests/window.sh first
+defaults write com.apple.dock autohide -bool true; killall Dock # not in front of the pictures
 brew install --cask blackhole-2ch blackhole-16ch blackhole-64ch 2>&1 | tail -4
 sudo killall coreaudiod; sleep 3
 T=mac/build/tool/tool

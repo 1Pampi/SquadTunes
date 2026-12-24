@@ -23,10 +23,13 @@ jobs:
           # readable on the public page of the run, without signing in
           python3 mac/tests/report.py result out.txt
           exit $code
-      # The page shows about 50 notes of one run, so only two pictures at a time.
-      - name: Picture help
-        if: always() && matrix.os == 'macos-15'
-        run: python3 mac/tests/report.py help mac/build/help.jpg
-      - name: Picture options
-        if: always() && matrix.os == 'macos-15'
-        run: python3 mac/tests/report.py options mac/build/options.jpg
+      # The page shows about 50 notes of one run, and ten of one step.
+      - name: Picture hebrew
+        if: always() && matrix.os == 'macos-15-intel'
+        run: python3 mac/tests/report.py hebrew mac/build/hebrew.jpg
+      - name: Picture hebrew 10
+        if: always() && matrix.os == 'macos-15-intel'
+        run: python3 mac/tests/report.py hebrew mac/build/hebrew.jpg 10
+      - name: Picture choices
+        if: always() && matrix.os == 'macos-15-intel'
+        run: python3 mac/tests/report.py choices mac/build/choices.jpg

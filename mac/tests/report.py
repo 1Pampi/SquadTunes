@@ -3,7 +3,8 @@ import base64
 import re
 import sys
 
-name, path = sys.argv[1:]
+name, path = sys.argv[1:3]
+first = int(sys.argv[3]) if len(sys.argv) > 3 else 0  # one step may write only ten notes
 if path.endswith(".txt"):
     with open(path, errors="replace") as f:
         lines = [l[:300] for l in f if re.search("shape|PASS|FAIL|started|tap was|COST|error|^==|buttons|picture|Trace|rash|cut:", l)]
@@ -13,5 +14,5 @@ else:
     with open(path, "rb") as f:
         text = base64.b64encode(f.read()).decode()
     start = "PIC:%s:%d:"
-for i in range(0, len(text), 3900):
+for i in range(first * 3900, min(len(text), (first + 10) * 3900), 3900):
     print("::notice title=%s-%d::%s%s" % (name, i // 3900, start % (name, i // 3900) if start else "", text[i:i + 3900]))

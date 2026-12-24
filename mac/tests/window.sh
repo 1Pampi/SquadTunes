@@ -33,5 +33,15 @@ V=$(level friends "$CLOSED" 700); M=$(level friends "$CLOSED" 1000); check "a cl
 V=$(level friends "$STOPPED" 700); M=$(level friends "$STOPPED" 1000); E=$(level ears "$STOPPED" 1000); check "stop: only the voice, and I hear the music" "$(($(near "$V" 0.1) * $(none "$M") * $(near "$E" 0.2)))" "voice $V music $M me $E"
 check "quitting in a call asks first" "$([ "$STAYS" = 1 ] && [ "$P5" = pressed ] && echo 1 || echo 0)" "$STAYS $P5"
 check "quitting after the call just quits" "$([ "$LEFT" = 0 ] && echo 1 || echo 0)" "$LEFT"
-start he; press player > /dev/null; sleep 1; picture hebrew; alive "the end of the window test"
+# The picture for the instructions: pretend programs with well-known names, and clips with names.
+cp $W "$T/Music"; cp $W "$T/Discord"; pkill -x player; "$T/Music" tone "BlackHole 64ch" 1000 0.2 40 & "$T/Discord" rec "BlackHole 2ch" "$T/d.raw" 40 > /dev/null &
+python3 - "$HOME/Library/Application Support/SquadTunes/board/board.json" <<'P'
+import json, os, sys
+if os.path.exists(sys.argv[1]):
+    b = json.load(open(sys.argv[1]))
+    for c, name in zip(b, ["ניצחון!", "צחוק", "בום"]): c["name"] = name
+    json.dump(b, open(sys.argv[1], "w"))
+P
+defaults write io.github.1pampi.squadtunes programs -array Music; defaults write io.github.1pampi.squadtunes onlyFriends -bool false; defaults write io.github.1pampi.squadtunes clipWho -int 0; sleep 1
+start he; press "התחל שידור" > /dev/null; sleep 3; MOST=56000 picture hebrew; press "אפשרויות" > /dev/null; sleep 1; picture choices; alive "the end of the window test"
 exit $FAILED
