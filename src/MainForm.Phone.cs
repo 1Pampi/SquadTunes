@@ -34,7 +34,7 @@ namespace SquadTunes
             Put(card, new Label2 { Text = T("שלט מהטלפון", "Phone remote") }, 16, 10, Col - 32, 28, 16, true);
             var allow = Put(card, new Toggle { Text = T("לאפשר שליטה מהטלפון", "Allow control from a phone"), Checked = settings.Remote }, 12, 44, Col - 24, 32, 14, false);
             allow.CheckedChanged += delegate { settings.Remote = allow.Checked; settings.Save(); KeepRemote(true); };
-            qr = Put(card, new QrView { AccessibleName = T("קוד לסריקה בטלפון", "Code to scan with the phone") }, (Col - 210) / 2, 88, 210, 210, 14, false);
+            qr = Put(card, new QrView { AccessibleName = T("קוד לסריקה בטלפון", "Code to scan with the phone") }, (Col - 210) / 2, 88, 210, 210, 14, false); Share(qr, 0.5f, 0.5f);
             remoteHelp = Put(card, new Label2 { Wrap = true, ForeColor = Look.Dim }, 16, 310, Col - 32, 96, 13, false);
             newKey = Put(card, new FlatButton { Text = T("קוד חדש, וניתוק כל הטלפונים", "New code, disconnect all phones") }, 16, 416, Col - 32, 34, 13, false);
             newKey.Click += delegate { settings.RemoteKey = ""; KeepRemote(true); };
@@ -49,6 +49,8 @@ namespace SquadTunes
             phones.Switched = delegate(ProgramInfo p) { if (bluetooth.Wanted == p.Exe) bluetooth.Disconnect(); else bluetooth.Connect(p.Exe); RefreshPhone(); };
             phoneHelp = Put(music, new Label2 { Wrap = true, ForeColor = Look.Dim }, 16, 212, Col - 32, 192, 13, false);
             Put(music, new FlatButton { Text = T("הגדרות הבלוטות׳ של Windows", "Windows Bluetooth settings") }, 16, 416, Col - 32, 34, 13, false).Click += delegate { OpenUrl("ms-settings:bluetooth"); };
+            var plan = plans[phone] = new Plan();
+            plan.Rows.AddRange(new[] { new Control[] { card }, new Control[] { music } });
             RefreshPhone();
         }
 

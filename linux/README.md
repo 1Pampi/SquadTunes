@@ -34,6 +34,8 @@ SquadTunes תופיע בתפריט התוכנות. לא צריך סיסמה. ל�
 
 סגירת החלון לא עוצרת את השידור. ליציאה: הגדרות, ואז "לצאת". בהגדרות אפשר גם לפתוח את SquadTunes יחד עם המחשב, ולהתחיל לשדר לבד.
 
+**מסך מפוצל ומראה (מגרסת ניסיון 4):** החלון מתאים את עצמו לכל גודל, גם בחצי מסך ליד המשחק. הוא כהה או בהיר לפי המחשב, ומתחלף יחד איתו. בהגדרות אפשר לבחור תמיד כהה או תמיד בהיר.
+
 **עדכון:** הגדרות, ואז "בדיקת עדכון". האפליקציה מורידה את הגרסה מכאן, בודקת שהקובץ זהה למה שפורסם, ונפתחת מחדש באותו חלון. היא מתחברת לאינטרנט רק כשלוחצים על הכפתור.
 
 <img src="../docs/linux-options.png" width="480" alt="ההגדרות: מתגים, שפה, בדיקת עדכון ושיתוף">
@@ -74,6 +76,8 @@ Friends in Discord, CS2 and any other call hear your music next to your voice, o
 **Shortcut keys:** add a custom shortcut in your system's keyboard settings with `squadtunes --toggle`, `--who`, `--louder`, `--quieter`, `--clip 1`, `--stop` or `--keep`.
 
 **Check and help:** "What do friends hear?" records five seconds and plays you exactly what they get; it is not kept. "How to use?" shows which step is missing. Settings can also open SquadTunes with the computer and start sharing by itself.
+
+**Split screen and look (from trial 4):** the window fits any size, also half a screen beside a game. It is light or dark like the system, and changes together with it; the settings can keep it always light or always dark.
 
 **Update:** Settings, "Check for an update". It downloads the new version from here, checks that the file is the published one, and opens again in the same window. The internet is used only when you press the button.
 

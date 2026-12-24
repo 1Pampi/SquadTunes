@@ -7,8 +7,17 @@ namespace SquadTunes
 {
     static class Look
     {
-        public static readonly Color Back = Color.FromArgb(18, 20, 23), Panel = Color.FromArgb(28, 31, 35), Line = Color.FromArgb(40, 44, 49), Raised = Color.FromArgb(50, 55, 61),
-            Text = Color.FromArgb(241, 239, 234), Dim = Color.FromArgb(160, 165, 168), Live = Color.FromArgb(255, 107, 74), Ink = Color.FromArgb(28, 14, 10), Good = Color.FromArgb(78, 222, 140);
+        public static Color Back, Panel, Line, Raised, Text, Dim, Live, Ink, Good;
+        public static bool Dark;
+        static Look() { Use(true); }
+        public static void Use(bool dark)
+        {
+            Dark = dark;
+            int[] c = dark ? new[] { 0x121417, 0x1c1f23, 0x282c31, 0x32373d, 0xf1efea, 0xa0a5a8, 0xff6b4a, 0x1c0e0a, 0x4ede8c }
+                : new[] { 0xf3f1ed, 0xffffff, 0xdcd8d1, 0xe4e0d9, 0x1c1f23, 0x595e62, 0xc43a18, 0xffffff, 0x0b7540 };
+            Back = Of(c[0]); Panel = Of(c[1]); Line = Of(c[2]); Raised = Of(c[3]); Text = Of(c[4]); Dim = Of(c[5]); Live = Of(c[6]); Ink = Of(c[7]); Good = Of(c[8]);
+        }
+        static Color Of(int c) { return Color.FromArgb(255, c >> 16, c >> 8 & 255, c & 255); }
         public static float Scale = 1f;
         public static bool Rtl = true;
         public static int S(float v) { return (int)Math.Round(v * Scale); }
@@ -67,7 +76,7 @@ namespace SquadTunes
         }
         protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
         protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
-        public FlatButton() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); Cursor = Cursors.Hand; }
+        public FlatButton() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer, true); Cursor = Cursors.Hand; }
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnPaint(PaintEventArgs e)
@@ -95,7 +104,7 @@ namespace SquadTunes
     // Two-way switch with a label. Based on CheckBox so keyboard and screen readers work.
     sealed class Toggle : CheckBox
     {
-        public Toggle() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); AutoSize = false; Cursor = Cursors.Hand; }
+        public Toggle() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer, true); AutoSize = false; Cursor = Cursors.Hand; }
         protected override void OnPaint(PaintEventArgs e)
         {
             Look.Prepare(e, Parent.BackColor);
@@ -109,7 +118,7 @@ namespace SquadTunes
 
     sealed class Choice : RadioButton
     {
-        public Choice() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); AutoSize = false; Cursor = Cursors.Hand; }
+        public Choice() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer, true); AutoSize = false; Cursor = Cursors.Hand; }
         protected override void OnPaint(PaintEventArgs e)
         {
             Look.Prepare(e, Parent.BackColor);
@@ -129,7 +138,7 @@ namespace SquadTunes
         public event EventHandler Changed;
         public Slider()
         {
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Selectable, true);
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Selectable, true);
             TabStop = true; Cursor = Cursors.Hand; AccessibleRole = AccessibleRole.Slider;
         }
         public float Value
@@ -178,7 +187,7 @@ namespace SquadTunes
     sealed class Label2 : Control
     {
         public bool Center;
-        public Label2() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); SetStyle(ControlStyles.Selectable, false); TabStop = false; ForeColor = Look.Text; AccessibleRole = AccessibleRole.StaticText; }
+        public Label2() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer, true); SetStyle(ControlStyles.Selectable, false); TabStop = false; ForeColor = Look.Text; AccessibleRole = AccessibleRole.StaticText; }
         public bool Wrap;
         protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
         protected override void OnPaint(PaintEventArgs e)
@@ -192,7 +201,7 @@ namespace SquadTunes
 
     sealed class Card : Panel
     {
-        public Card() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); BackColor = Look.Panel; }
+        public Card() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer, true); BackColor = Look.Panel; }
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             Look.Prepare(e, Parent.BackColor);
@@ -236,6 +245,7 @@ namespace SquadTunes
         static Rectangle HelpBox(Rectangle r) { int w = Look.S(30), x = Look.S(12 + 34 + 10 + NoteWidth); return new Rectangle(Look.Rtl ? r.X + x : r.Right - x - w, r.Y, w, r.Height); }
         protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); Hover(At(e.Location)); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hover(-1); }
+        protected override void OnResize(EventArgs e) { base.OnResize(e); Invalidate(); }
         protected override void OnKeyDown(KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) { Switch(SelectedIndex); e.Handled = true; }

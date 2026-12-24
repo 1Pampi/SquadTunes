@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#121417">
+<meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f3f1ed" media="(prefers-color-scheme: light)">
 <title>SquadTunes</title>
 <style>
 :root { --back: #121417; --panel: #1c1f23; --line: #282c31; --raised: #32373d; --text: #f1efea; --dim: #a0a5a8; --live: #ff6b4a; --ink: #1c0e0a; --good: #4ede8c; }
+@media (prefers-color-scheme: light) { :root { --back: #f3f1ed; --panel: #ffffff; --line: #dcd8d1; --raised: #e4e0d9; --text: #1c1f23; --dim: #595e62; --live: #c43a18; --ink: #ffffff; --good: #0b7540; } }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body { margin: 0; background: var(--back); color: var(--text); font: 17px/1.4 system-ui, sans-serif; }
 main { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 14px; }
@@ -26,7 +27,7 @@ i { width: 46px; height: 26px; border-radius: 13px; background: var(--raised); p
 i::after { content: ""; position: absolute; top: 4px; inset-inline-start: 4px; width: 18px; height: 18px; border-radius: 9px; background: var(--dim); } [aria-checked=true] i::after { inset-inline-start: 24px; background: var(--ink); }
 #clips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } #clips:empty { display: none; }
 #clips button { padding: 0; overflow: hidden; background: var(--raised); min-width: 0; border: 2px solid transparent; } #clips button[aria-pressed=true] { border-color: var(--live); }
-#clips b { display: grid; place-items: center; aspect-ratio: 16 / 9; font-size: 26px; background: #3a4e60 center / cover; } #clips span { display: block; padding: 8px 6px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#clips b { display: grid; place-items: center; aspect-ratio: 16 / 9; font-size: 26px; background: #3a4e60 center / cover; color: #f1efea; } #clips span { display: block; padding: 8px 6px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #clipKeys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } #clipKeys button { background: var(--raised); min-height: 48px; font-size: 15px; }
 .off main > :not(header) { opacity: .4; pointer-events: none; }
 </style>

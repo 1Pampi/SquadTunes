@@ -82,9 +82,9 @@ static class Tests
     static void IniRoundTrip()
     {
         string f = System.IO.Path.GetTempFileName();
-        var s = new Settings(f) { Program = "chrome.exe", MusicVolume = 0.37f, OnlyFriends = true, English = true, ClipWho = 2, ClipVolume = 0.4f }; s.Keys[0] = 0x70; s.Keys[5] = 0x71; s.Save();
+        var s = new Settings(f) { Program = "chrome.exe", MusicVolume = 0.37f, OnlyFriends = true, English = true, ClipWho = 2, ClipVolume = 0.4f, X = 3, Y = 4, Wide = 900, High = 700, Full = true, Theme = 2 }; s.Keys[0] = 0x70; s.Keys[5] = 0x71; s.Save();
         var t = new Settings(f); t.Load();
-        Check("settings round trip", t.Program == "chrome.exe" && Math.Abs(t.MusicVolume - 0.37f) < 1e-5 && t.OnlyFriends && t.English && t.Keys[0] == 0x70 && t.Keys[5] == 0x71 && t.ClipWho == 2 && Math.Abs(t.ClipVolume - 0.4f) < 1e-5, t.Program);
+        Check("settings round trip", t.Program == "chrome.exe" && Math.Abs(t.MusicVolume - 0.37f) < 1e-5 && t.OnlyFriends && t.English && t.Keys[0] == 0x70 && t.Keys[5] == 0x71 && t.ClipWho == 2 && t.Wide == 900 && t.High == 700 && t.Full && t.Theme == 2 && Math.Abs(t.ClipVolume - 0.4f) < 1e-5, t.Program);
         System.IO.File.WriteAllText(f, "music=banana\nmic=99\nkey0=\n=\n???"); t = new Settings(f); t.Load();
         Check("damaged settings file is safe", t.MusicVolume <= 1, t.MusicVolume);
         System.IO.File.WriteAllText(f, "mic=0\nkey4=458797\nmusic=0.25"); t = new Settings(f); t.Load();

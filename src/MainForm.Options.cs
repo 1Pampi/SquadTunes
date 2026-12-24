@@ -61,13 +61,17 @@ namespace SquadTunes
                 "בדיסקורד, בהגדרות הקול, בחר Default בתור התקן הקלט וכבה את Krisp. הוא חותך מוזיקה.",
                 "In Discord's voice settings choose Default as the input device and turn off Krisp. It cuts music.") }, 16, 34, Col - 32, 48, 13, false);
 
-            BuildKeys();
+            var plan = plans[options] = new Plan();
+            plan.Rows.AddRange(new[] { new Control[] { micCard }, new Control[] { card } });
+            BuildKeys(plan);
+            plan.Rows.Add(new Control[] { help });
 
             updateButton = Put(options, new FlatButton(), M, 543, 218, 30, 13, false);
             updateButton.Click += delegate { InstallUpdate(); };
             ShowUpdate(null);
             shareButton = Put(options, new FlatButton { Text = T("שיתוף לחברים", "Share") }, M + 226, 543, Col - 226, 30, 13, false);
             shareButton.Click += delegate { Share(); };
+            plan.Rows.AddRange(new[] { new Control[] { updateButton }, new Control[] { shareButton } });
         }
 
         FlatButton shareButton;
@@ -89,7 +93,7 @@ namespace SquadTunes
 
         void ShowUpdate(string text)
         {
-            string version = T("גרסה ", "Version ") + typeof(MainForm).Assembly.GetName().Version.ToString(3) + "  ·  ";
+            string version = T("גרסה ", "v") + typeof(MainForm).Assembly.GetName().Version.ToString(3) + "  ·  ";
             updateButton.Text = text ?? (update == null ? version + T("בדיקת עדכון", "Check for an update") : T("לעדכן עכשיו לגרסה ", "Update now to version ") + update.Value.Version);
             updateButton.Fill = update != null && !updating ? Look.Live : Look.Raised; updateButton.Ink = update != null && !updating ? Look.Ink : Look.Text;
             updateButton.Invalidate();
@@ -139,9 +143,9 @@ namespace SquadTunes
 
         void Later(MethodInvoker work) { try { BeginInvoke(work); } catch (InvalidOperationException) { } } // closing
 
-        void BuildKeys()
+        void BuildKeys(Plan plan)
         {
-            var keys = Put(options, new Card(), Second, 78, Col, 382, 14, false);
+            var keys = Put(options, new Card(), Second, 78, Col, 306, 14, false);
             Put(keys, new Label2 { Text = T("קיצורים", "Shortcuts") }, 16, 10, 150, 28, 16, true);
             Put(keys, new FlatButton { Text = T("איפוס", "Reset") }, Col - 12 - 76, 10, 76, 28, 13, false).Click += delegate
             {
@@ -153,10 +157,23 @@ namespace SquadTunes
             string[] names = { T("הפעלה וכיבוי", "Start / stop"), T("מי שומע", "Who hears"), T("מוזיקה חזקה יותר", "Music louder"),
                 T("מוזיקה חלשה יותר", "Music quieter") };
             for (int i = 0; i < Main4; i++) AddKey(keys, i, names[i], 50 + i * 42);
-            keyHelp = Put(keys, new Label2 { Wrap = true, ForeColor = Look.Dim }, 16, 226, Col - 32, 104, 13, false);
+            keyHelp = Put(keys, new Label2 { Wrap = true, ForeColor = Look.Dim }, 16, 226, Col - 32, 74, 13, false);
             ShowKeys();
 
+            var look = Put(options, new Card(), Second, 396, Col, 64, 14, false);
+            Put(look, new Label2 { Text = T("מראה", "Look") }, 16, 15, 50, 34, 14, false);
+            string[] looks = { T("כמו Windows", "Like Windows"), T("כהה", "Dark"), T("בהיר", "Light") };
+            for (int i = 0; i < 3; i++)
+            {
+                int n = i;
+                var c = Put(look, new Choice { Text = looks[i], Checked = settings.Theme == i }, i == 0 ? 70 : 116 + i * 76, 15, i == 0 ? 116 : 70, 34, 13, true);
+                Share(c, i / 3f, (i + 1) / 3f);
+                c.CheckedChanged += delegate { if (building || !c.Checked) return; settings.Theme = n; settings.Save(); BeginInvoke((MethodInvoker)FollowLook); };
+            }
+            plan.Rows.AddRange(new[] { new Control[] { keys }, new Control[] { look } });
+
             var credit = Put(options, new Card(), Second, 472, Col, 66, 14, false);
+            plan.Rows.Add(new Control[] { credit });
             if (engine.InMic || MicSetup.Available)
             {
                 Put(credit, new Label2 { Wrap = true, ForeColor = Look.Dim, Text = engine.InMic ? T("עובד על המיקרופון והאוזניות שלך. אין צורך בשום התקן נוסף.", "Works on your own microphone and headphones. No other device is needed.")
@@ -169,6 +186,7 @@ namespace SquadTunes
                 "The virtual microphone is VB-CABLE by VB-Audio. It is donationware, all participations are welcome.") }, 16, 13, Col - 32, 44, 13, false);
             if (engine.InMic) return;
             var link = Put(options, new LinkLabel { Text = "www.vb-cable.com", LinkColor = Look.Text, ActiveLinkColor = Look.Live, TextAlign = ContentAlignment.MiddleCenter, LinkBehavior = LinkBehavior.HoverUnderline }, Second, 546, Col, 24, 13, false);
+            plan.Rows.Insert(plan.Rows.Count, new Control[] { link });
             link.LinkClicked += delegate { OpenUrl(CableUrl); };
         }
 
