@@ -34,7 +34,7 @@ key 31; sleep 1; P2=$(press "How to use?"); sleep 1; HELP=$(texts); picture help
 P3=$(press "Options"); sleep 1; picture options; P4=$(press "Check for an update"); sleep 2; FOUND=$(texts); P5=$(press "Update now"); sleep 1; CALL=$(texts)
 wait $R1 $R2; sleep 3
 P6=$(press "Update now"); sleep 3; BAD=$(texts); N1=$(number)
-list "$(shasum -a 256 "$T/99.zip" | cut -d' ' -f1)"; press "Check for an update" > /dev/null; sleep 2; P7=$(press "Update now"); sleep 14; N2=$(number); alive "after the update"; NEW=$(texts)
+list "$(shasum -a 256 "$T/99.zip" | cut -d' ' -f1)"; press "Check for an update" > /dev/null; sleep 2; P7=$(press "Update now"); sleep 6; for i in $(seq 30); do [ "$(number)" = 99 ] && pgrep -x SquadTunes > /dev/null && break; sleep 1; done; sleep 6; N2=$(number); alive "after the update"; NEW=$(texts)
 echo; echo "buttons: $P1, $P2, $P3, $P4, $P5, $P6, $P7"
 M=$(level friends "$SHARE" 1000); V=$(level friends "$SHARE" 700); check "a shortcut starts the sharing, and the music steps back while I speak" "$(($(near "$M" 0.035) * $(near "$V" 0.1)))" "music $M voice $V, $(echo "$SAYS" | cut -c1-60)"
 check "a shortcut makes it louder" "$(near "$LOUD" 0.6)" "$LOUD"

@@ -93,8 +93,9 @@ import CryptoKit
         wait.executableURL = URL(fileURLWithPath: "/bin/sh")
         wait.arguments = ["-c", """
             for i in $(seq 150); do kill -0 "$1" 2> /dev/null || break; sleep 0.1; done
-            if /usr/bin/open "$2"; then rm -rf "$3"; else mv "$2" "$3/bad.app" && mv "$3/old.app" "$2" && /usr/bin/open "$2"; fi
-            """, "sh", "\(getpid())", app.path, folder.path]
+            again() { for i in $(seq 20); do "$2" "$1" && return 0; sleep 0.5; done; return 1; } # just after closing, macOS may refuse to open for a moment
+            if again "$2" "$4"; then rm -rf "$3"; else mv "$2" "$3/bad.app" && mv "$3/old.app" "$2" && again "$2" "$4"; fi
+            """, "sh", "\(getpid())", app.path, folder.path, "/usr/bin/open"]
         do { try wait.run() } catch { try files.moveItem(at: app, to: new); try files.moveItem(at: old, to: app); keep = false; throw error }
         UserDefaults.standard.set(sharing(), forKey: "again")
         phase = .restart
