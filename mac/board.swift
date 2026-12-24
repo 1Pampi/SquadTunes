@@ -263,14 +263,16 @@ struct Editor: View {
             }
         }
         .padding(18).frame(width: 480).background(Color.panel).foregroundStyle(Color.bright)
-        .environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight).preferredColorScheme(.dark)
+        .environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight)
     }
 
     /// An ordinary picture and not a Canvas: that one needs a graphics card, and closes the app on a Mac without one.
     private var drawing: CGImage? {
         let bars = draft.bars, wide = 900, high = 180.0
         guard !bars.isEmpty, let g = CGContext(data: nil, width: wide, height: Int(high), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let step = Double(wide) / Double(bars.count), live = NSColor(Color.live).cgColor, rest = NSColor(Color(0x4a5057)).cgColor
+        let step = Double(wide) / Double(bars.count), seen = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)!
+        var live = CGColor.black, rest = CGColor.black
+        seen.performAsCurrentDrawingAppearance { live = NSColor(Color.live).cgColor; rest = NSColor(Color.rest).cgColor }
         for (i, b) in bars.enumerated() {
             let second = Double(i) / Double(bars.count) * draft.long, h = max(4, Double(b) * high * 0.9)
             g.setFillColor(second >= draft.from && second <= draft.to ? live : rest)
@@ -294,6 +296,7 @@ struct Editor: View {
         .frame(height: 90).background(Color.back, in: .rect(cornerRadius: 12)).environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
     }
     @State private var grip: Bool?
+    @Environment(\.colorScheme) private var scheme
 
     private func edge(_ title: String, _ value: Double, _ set: @escaping (Double) -> Void) -> some View {
         HStack {
@@ -314,7 +317,7 @@ struct Face: View {
     let image: NSImage?, name: String
     var body: some View {
         Color(0x3a4e60).overlay {
-            if let i = image { Image(nsImage: i).resizable().scaledToFill() } else { Text(verbatim: name.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } ?? "♪").font(.system(size: 26, weight: .bold)) }
+            if let i = image { Image(nsImage: i).resizable().scaledToFill() } else { Text(verbatim: name.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } ?? "♪").font(.system(size: 26, weight: .bold)).foregroundStyle(Color.paper) }
         }.clipped()
     }
 }
@@ -322,6 +325,7 @@ struct Face: View {
 struct BoardCard: View {
     @ObservedObject var model: Model
     @ObservedObject var board: Board
+    var across = 3, most = 290.0
     @State private var dropping = false
 
     var body: some View {
@@ -329,8 +333,8 @@ struct BoardCard: View {
             Text(say("לוח צלילים", "Sound board")).font(.headline)
             if board.list.isEmpty { Text(say("גרור לכאן שיר או סרטון, או שמור את 30 השניות האחרונות ששידרת.", "Drag a song or a video here, or keep the last 30 seconds that you shared.")).foregroundStyle(Color.dim) }
             ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) { ForEach(board.list) { tile($0) } }
-            }.frame(height: min(290, Double((board.list.count + 2) / 3) * 104))
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: across), spacing: 8) { ForEach(board.list) { tile($0) } }
+            }.frame(height: min(most, Double((board.list.count + across - 1) / across) * 104))
             HStack(spacing: 8) {
                 Button(say("להוסיף קובץ", "Add a file")) { if let u = choose([.audio, .movie]) { model.edit(file: u) } }.buttonStyle(Key())
                 Button(say("לשמור 30 שניות", "Keep 30 seconds")) { model.keepLast() }.buttonStyle(Key())
@@ -352,7 +356,7 @@ struct BoardCard: View {
                 VStack(spacing: 0) {
                     Face(image: board.face(c), name: c.name).frame(height: 66).overlay {
                         // Another press stops it. Nothing here moves while it plays, so a game loses nothing.
-                        if on { Color.black.opacity(0.45).overlay { Image(systemName: "stop.fill").font(.system(size: 22)).foregroundStyle(Color.bright) } }
+                        if on { Color.black.opacity(0.45).overlay { Image(systemName: "stop.fill").font(.system(size: 22)).foregroundStyle(Color.paper) } }
                     }
                     Text(verbatim: c.name).font(.system(size: 13)).lineLimit(1).padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 28)
                 }.background(Color.raised).clipShape(.rect(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).stroke(on ? Color.live : .clear, lineWidth: 2)).contentShape(.rect)

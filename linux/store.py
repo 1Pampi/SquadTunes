@@ -26,7 +26,7 @@ def folder(variable, usual):
 
 class Settings:
     KINDS = {"programs": list, "targets": dict, "live": bool, "only_friends": bool, "mine": float, "theirs": float, "clips": float,
-             "clip_who": int, "keep": bool, "duck": bool, "cue": bool, "auto_live": bool, "english": bool, "remote": bool, "remote_key": str}
+             "clip_who": int, "keep": bool, "duck": bool, "cue": bool, "auto_live": bool, "english": bool, "look": int, "remote": bool, "remote_key": str}
 
     def __init__(self, path):
         self.path = path
@@ -34,6 +34,7 @@ class Settings:
         self.live = self.only_friends = self.remote = self.auto_live = False
         self.keep = self.duck = self.cue = True
         self.mine, self.theirs, self.clips, self.clip_who = 1.0, 0.5, 0.7, 0
+        self.look = 0  # 0 like the computer, 1 dark, 2 light
         self.english = not (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").startswith("he")
         self.remote_key = ""
         try:
@@ -50,6 +51,7 @@ class Settings:
         self.programs = [p for p in self.programs if isinstance(p, str)]
         self.targets = {str(k): bool(v) for k, v in self.targets.items()}
         self.clip_who = self.clip_who if self.clip_who in (0, 1, 2) else 0
+        self.look = self.look if self.look in (0, 1, 2) else 0
         self.live = self.auto_live and bool(self.programs)  # otherwise sharing always starts with a press
 
     def save(self):

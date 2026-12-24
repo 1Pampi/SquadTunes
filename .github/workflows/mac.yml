@@ -33,3 +33,6 @@ jobs:
       - name: Picture choices
         if: always() && matrix.os == 'macos-15-intel'
         run: python3 mac/tests/report.py choices mac/build/choices.jpg
+      - name: Picture half
+        if: always() && matrix.os == 'macos-15-intel'
+        run: python3 mac/tests/report.py half mac/build/half.jpg

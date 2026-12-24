@@ -10,8 +10,20 @@ func say(_ he: String, _ en: String) -> String { hebrew ? he : en }
 
 extension Color {
     init(_ hex: Int) { self.init(red: Double(hex >> 16) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255) }
-    static let back = Color(0x121417), panel = Color(0x1c1f23), edge = Color(0x282c31), raised = Color(0x32373d), bright = Color(0xf1efea), dim = Color(0xa0a5a8)
-    static let live = Color(0xff6b4a), ink = Color(0x1c0e0a), good = Color(0x4ede8c)
+    /// One colour for each look of the Mac.
+    private init(_ light: Int, _ dark: Int) { self.init(nsColor: .pair(light, dark)) }
+    static let back = Color(0xf3f1ed, 0x121417), panel = Color(0xffffff, 0x1c1f23), edge = Color(0xdcd8d1, 0x282c31), raised = Color(0xe4e0d9, 0x32373d), bright = Color(0x1c1f23, 0xf1efea), dim = Color(0x595e62, 0xa0a5a8)
+    static let live = Color(0xc43a18, 0xff6b4a), ink = Color(0xffffff, 0x1c0e0a), good = Color(0x0b7540, 0x4ede8c), rest = Color(0xb4aea4, 0x4a5057)
+    static let paper = Color(0xf1efea) // on pictures, in both looks
+}
+
+extension NSColor {
+    static func pair(_ light: Int, _ dark: Int) -> NSColor {
+        NSColor(name: nil) { a in
+            let c = a.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: Double(c >> 16) / 255, green: Double(c >> 8 & 255) / 255, blue: Double(c & 255) / 255, alpha: 1)
+        }
+    }
 }
 
 @MainActor final class Model: ObservableObject {
@@ -37,6 +49,7 @@ extension Color {
     @Published var duck = Model.flag("duck", true) { didSet { UserDefaults.standard.set(duck, forKey: "duck"); engine?.levels.pointee.duck = duck } }
     @Published var cue = Model.flag("cue", true) { didSet { UserDefaults.standard.set(cue, forKey: "cue") } }
     @Published var autoLive = Model.flag("autoLive", false) { didSet { UserDefaults.standard.set(autoLive, forKey: "autoLive") } }
+    @Published var theme = UserDefaults.standard.integer(forKey: "theme") { didSet { UserDefaults.standard.set(theme, forKey: "theme"); dress() } } // 0 like the Mac, 1 dark, 2 light
     @Published var startup = SMAppService.mainApp.status == .enabled { didSet { if startup != oldValue { openWithTheMac() } } }
     @Published private(set) var startupProblem = ""
     let keys = Shortcuts(), updater = Updater()
@@ -57,6 +70,8 @@ extension Color {
     private(set) var listeners: [String] = []
     private var chosen = UserDefaults.standard.stringArray(forKey: "programs") ?? []
     private var engine: Engine?, timer: Timer?, silence = 0, looking = false, watched = AudioObjectID(0)
+
+    func dress() { NSApp.appearance = theme == 0 ? nil : NSAppearance(named: theme == 1 ? .darkAqua : .aqua) }
 
     func begin() {
         for s in [kAudioHardwarePropertyProcessObjectList, kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices] { watch(system, s) }
@@ -330,7 +345,7 @@ struct Key: ButtonStyle {
         var body: some View {
             configuration.label.font(style.font).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 8).foregroundStyle(style.ink)
                 .frame(maxWidth: .infinity, minHeight: style.height).background(style.fill, in: .rect(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(over && enabled ? 0.07 : 0)).allowsHitTesting(false))
+                .overlay(RoundedRectangle(cornerRadius: 12).fill(Color.bright.opacity(over && enabled ? 0.07 : 0)).allowsHitTesting(false))
                 .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.8 : 1).scaleEffect(configuration.isPressed && !still ? 0.97 : 1)
                 .animation(still ? nil : .easeOut(duration: 0.12), value: configuration.isPressed).contentShape(.rect).onHover { over = $0 }
         }
@@ -359,16 +374,32 @@ struct Choice: View {
 struct Main: View {
     @ObservedObject var model: Model
 
+    /// Any size: half a screen, a third, or all of it. Two columns when there is room, and otherwise one.
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        GeometryReader { box in
+            ScrollView { page(min(box.size.width, 1180), box.size.height).frame(maxWidth: .infinity) }
+        }
+        .background(Color.back).foregroundStyle(Color.bright).environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight)
+        .sheet(item: $model.draft) { Editor(draft: $0, model: model, keys: model.keys) }
+        .sheet(isPresented: $model.phoneOpen) { Phone(model: model) }
+        .sheet(isPresented: $model.optionsOpen) { Options(model: model, keys: model.keys, updater: model.updater) }
+        .sheet(isPresented: $model.helpOpen) { Help(model: model) }
+    }
+
+    @ViewBuilder private var more: some View {
+        Button(say("שלט מהטלפון", "Phone remote")) { model.phoneOpen = true }.buttonStyle(Key(height: 34))
+        Button(say("אפשרויות", "Options")) { model.optionsOpen = true }.buttonStyle(Key(height: 34))
+    }
+
+    private func page(_ wide: Double, _ high: Double) -> some View {
+        let one = wide < 760, column = one ? wide - 36 : (wide - 50) / 2
+        let columns = one ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+        return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(verbatim: "SquadTunes").font(.system(size: 22, weight: .bold))
                     Spacer()
-                    if model.need == .nothing { 
-                        Button(say("שלט מהטלפון", "Phone remote")) { model.phoneOpen = true }.buttonStyle(Key(height: 34)).frame(width: 130)
-                        Button(say("אפשרויות", "Options")) { model.optionsOpen = true }.buttonStyle(Key(height: 34)).frame(width: 110)
-                    }
+                    if model.need == .nothing && !one { HStack(spacing: 8) { more }.frame(width: 248) }
                 }
                 if model.need == .nothing {
                     HStack(spacing: 7) {
@@ -377,6 +408,7 @@ struct Main: View {
                     }
                 }
             }
+            if model.need == .nothing && one { HStack(spacing: 8) { more } }
             switch model.need {
             case .blackhole: missing
             case .microphone: refused
@@ -387,18 +419,13 @@ struct Main: View {
                     Button(checking) { model.hear() }.buttonStyle(Key())
                     Button(say("איך משתמשים?", "How to use?")) { model.helpOpen = true }.buttonStyle(Key())
                 }
-                HStack(alignment: .top, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 14) { controls }.frame(width: 404)
-                    BoardCard(model: model, board: model.board).frame(width: 404)
+                columns {
+                    VStack(alignment: .leading, spacing: 14) { controls(one ? 230 : max(230, high - 520)) }.frame(width: column)
+                    BoardCard(model: model, board: model.board, across: max(2, Int((column - 20) / 112)), most: one ? 290 : max(290, high - 450)).frame(width: column)
                 }
             }
         }
-        .padding(18).frame(width: model.need == .nothing ? 858 : 440).frame(maxHeight: .infinity, alignment: .top)
-        .background(Color.back).foregroundStyle(Color.bright).environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight).preferredColorScheme(.dark)
-        .sheet(item: $model.draft) { Editor(draft: $0, model: model, keys: model.keys) }
-        .sheet(isPresented: $model.phoneOpen) { Phone(model: model) }
-        .sheet(isPresented: $model.optionsOpen) { Options(model: model, keys: model.keys, updater: model.updater) }
-        .sheet(isPresented: $model.helpOpen) { Help(model: model) }
+        .padding(18).frame(width: model.need == .nothing ? wide : min(wide, 440))
     }
 
     private var checking: String {
@@ -428,7 +455,7 @@ struct Main: View {
         }
     }
 
-    @ViewBuilder private var controls: some View {
+    @ViewBuilder private func controls(_ most: Double) -> some View {
         Choice(titles: [say("כולם שומעים", "Everyone hears"), say("רק החברים", "Only friends")], chosen: Binding { model.onlyFriends ? 1 : 0 } set: { model.onlyFriends = $0 == 1 }).padding(6).background(Color.panel, in: .rect(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.edge))
         Card {
             loud(say("עוצמה אצלי", "Volume for me"), $model.mine, 0.05).disabled(model.onlyFriends).opacity(model.onlyFriends ? 0.45 : 1)
@@ -437,7 +464,7 @@ struct Main: View {
         Card {
             Text(say("מה החברים ישמעו?", "What will friends hear?")).font(.headline)
             if model.rows.isEmpty { Text(say("נגן משהו, והתוכנה תופיע כאן.", "Play something, and the program appears here.")).foregroundStyle(Color.dim) }
-            ScrollView { VStack(spacing: 4) { ForEach(model.rows) { row($0) } } }.frame(height: min(230, max(0, Double(model.rows.count) * 48)))
+            ScrollView { VStack(spacing: 4) { ForEach(model.rows) { row($0) } } }.frame(height: min(most, max(0, Double(model.rows.count) * 48)))
         }
         if model.quiet {
             Card {
@@ -480,15 +507,21 @@ struct Main: View {
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let host = NSHostingController(rootView: Main(model: model))
-        host.sizingOptions = .preferredContentSize
+        host.sizingOptions = []
         window = NSWindow(contentViewController: host)
         window.title = "SquadTunes"
-        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.collectionBehavior = [.fullScreenPrimary, .fullScreenAllowsTiling] // beside a game or Discord in split view
+        window.contentMinSize = NSSize(width: 400, height: 360)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.backgroundColor = NSColor(Color.back)
+        window.backgroundColor = .pair(0xf3f1ed, 0x121417)
         window.isReleasedWhenClosed = false
+        let room = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1024, height: 700)
+        window.setContentSize(NSSize(width: min(858, room.width), height: min(700, room.height - 40)))
         window.center()
+        window.setFrameAutosaveName("main") // where and how big it was the last time
+        model.dress()
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "music.note", accessibilityDescription: "SquadTunes")
         item.menu = NSMenu()
@@ -528,7 +561,16 @@ struct Main: View {
             edit.submenu!.addItem(withTitle: title, action: action, keyEquivalent: key)
         }
         bar.addItem(edit)
+        // macOS adds its own places here: halves, quarters and full screen.
+        let place = NSMenuItem()
+        place.submenu = NSMenu(title: say("חלון", "Window"))
+        for (title, action, key) in [(say("מזעור", "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"), (say("הגדלה", "Zoom"), #selector(NSWindow.performZoom(_:)), ""), (say("סגירה", "Close"), #selector(NSWindow.performClose(_:)), "w")] {
+            place.submenu!.addItem(withTitle: title, action: action, keyEquivalent: key)
+        }
+        place.submenu!.addItem(withTitle: say("מסך מלא", "Full screen"), action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f").keyEquivalentModifierMask = [.command, .control]
+        bar.addItem(place)
         NSApp.mainMenu = bar
+        NSApp.windowsMenu = place.submenu
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {

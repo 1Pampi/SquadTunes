@@ -67,11 +67,11 @@ class Disk(unittest.TestCase):
         self.assertFalse(s.on())
 
     def test_broken_settings(self):
-        for text in ("", "[]", "{", '{"mine": "x", "programs": [1, "a"], "clip_who": 9, "theirs": 7, "targets": null, "keep": 1}'):
+        for text in ("", "[]", "{", '{"mine": "x", "programs": [1, "a"], "clip_who": 9, "theirs": 7, "targets": null, "look": 7, "keep": 1}'):
             with open(self.file("s.json"), "w") as f:
                 f.write(text)
             s = store.Settings(self.file("s.json"))
-            self.assertEqual((s.mine, s.clip_who, s.keep), (1.0, 0, True))
+            self.assertEqual((s.mine, s.clip_who, s.look, s.keep), (1.0, 0, 0, True))
         self.assertEqual((s.programs, s.theirs), (["a"], 1.0))
 
     def test_board(self):
@@ -132,12 +132,18 @@ class Web(unittest.TestCase):
 
     def test_the_phone_does_less(self):
         c = self.board.put("", "x", SECOND)
-        for a in ("put", "face", "remove", "sound", "quit", "remote", "newkey", "target", "english", "keep", "clipwho", "clips", "move", "duck", "cue", "auto_live", "startup", "check", "update"):
+        for a in ("put", "face", "remove", "sound", "quit", "remote", "newkey", "target", "english", "look", "keep", "clipwho", "clips", "move", "duck", "cue", "auto_live", "startup", "check", "update"):
             self.assertEqual(self.ask(self.phone, a, c["id"], "1")[0], 400, a)
         self.assertEqual(self.ask(self.phone, "state", body=b"123")[0], 413)
         s = self.ask(self.phone, "state")[1]
         self.assertFalse({"code", "command", "targets", "remote", "update", "startup"} & set(s))
         self.assertEqual(len(self.board.list), 1)
+
+    def test_look(self):
+        self.assertEqual(self.ask(self.pc, "state")[1]["look"], 0)  # like the computer, until the user chooses
+        self.assertEqual(self.ask(self.pc, "look", "2")[1]["look"], 2)
+        self.assertEqual(self.ask(self.pc, "look", "3")[0], 400)
+        self.assertEqual(store.Settings(self.settings.path).look, 2)
 
     def test_control(self):
         self.assertFalse(self.ask(self.phone, "live", "1")[1]["live"])  # nothing is chosen yet
