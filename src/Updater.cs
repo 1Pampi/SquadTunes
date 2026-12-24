@@ -17,11 +17,11 @@ namespace SquadTunes
 
         public struct Release { public Version Version; public string Sha256; }
 
-        // The answer must contain a normal version and the file's fingerprint, or there is nothing to install.
+        // The answer must contain a normal version and the fingerprint of the program itself, or there is nothing to install. The release may hold other files too.
         public static Release Parse(string json)
         {
             var v = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"v(\\d{1,4}\\.\\d{1,4}\\.\\d{1,4})\"");
-            var h = Regex.Matches(json, "\"digest\"\\s*:\\s*\"sha256:([0-9a-f]{64})\"");
+            var h = Regex.Matches(json, "\"name\"\\s*:\\s*\"SquadTunes\\.exe\"(?:(?!\"name\"\\s*:).)*?\"digest\"\\s*:\\s*\"sha256:([0-9a-f]{64})\"", RegexOptions.Singleline);
             if (!v.Success || h.Count != 1) throw new InvalidDataException("Unexpected answer");
             return new Release { Version = new Version(v.Groups[1].Value), Sha256 = h[0].Groups[1].Value };
         }

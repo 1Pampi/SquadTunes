@@ -46,6 +46,15 @@ jobs:
           type fit.txt
           powershell -NoProfile -Command "'::notice title=window::' + ((Get-Content fit.txt -Encoding UTF8 | Select-Object -First 40) -replace '%%', '%%25' -join '%%0A')"
           exit /b %A%
+      - name: Update from the published release, for real
+        if: startsWith(github.ref, 'refs/heads/')
+        shell: cmd
+        run: |
+          build\update.exe online > online.txt 2>&1
+          set A=%ERRORLEVEL%
+          type online.txt
+          powershell -NoProfile -Command "'::notice title=update::' + ((Get-Content online.txt) -replace '%%', '%%25' -join '%%0A')"
+          exit /b %A%
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
@@ -53,8 +62,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $hash = (Get-FileHash build\SquadTunes.exe).Hash
-          "Windows 11. Run ``SquadTunes.exe`` and press the setup button once. It works on the microphone and headphones you already use. See the README for the steps.`n`nLinux (trial): unpack ``SquadTunes-linux.tar.gz`` and run ``python3 squadtunes.py --install`` in its folder.`n`nWindows may warn about an unknown publisher because the file is not signed. It was built from this source by GitHub Actions.`n`nSHA-256: ``$hash``" | Out-File notes.md -Encoding utf8
-          git -c core.autocrlf=false archive --format=tar.gz --prefix=SquadTunes-linux/ -o build\SquadTunes-linux.tar.gz HEAD:linux
-          if ($LASTEXITCODE) { exit 1 }
-          gh release create $env:GITHUB_REF_NAME build\SquadTunes.exe build\SquadTunes-linux.tar.gz mic\LICENSE-somike.txt --title "SquadTunes $env:GITHUB_REF_NAME" --notes-file notes.md
+          "Windows 11. Run ``SquadTunes.exe`` and press the setup button once. It works on the microphone and headphones you already use. See the README for the steps.`n`nWindows may warn about an unknown publisher because the file is not signed. It was built from this source by GitHub Actions.`n`nSHA-256: ``$hash``" | Out-File notes.md -Encoding utf8
+          "`n<details><summary>License of the microphone component</summary>`n`n" + (Get-Content mic\LICENSE-somike.txt -Raw) + "`n</details>" | Out-File notes.md -Encoding utf8 -Append
+          # Only one file here: versions 1.5.0 to 1.8.0 refuse to update from a release with more. Linux and Mac have releases of their own.
+          gh release create $env:GITHUB_REF_NAME build\SquadTunes.exe --title "SquadTunes $env:GITHUB_REF_NAME" --notes-file notes.md
           if ($LASTEXITCODE) { exit 1 }

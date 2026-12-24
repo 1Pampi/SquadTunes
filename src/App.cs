@@ -10,7 +10,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("SquadTunes")]
 [assembly: AssemblyDescription("Share one program's sound with friends in voice chat")]
 [assembly: AssemblyProduct("SquadTunes")]
-[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyVersion("1.9.0.0")]
 
 namespace SquadTunes
 {

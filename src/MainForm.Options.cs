@@ -125,7 +125,7 @@ namespace SquadTunes
                     }
                 }
                 catch (System.Net.WebException) { text = T("אין חיבור לשרת, נסה שוב", "No connection, try again"); }
-                catch (System.IO.InvalidDataException) { text = T("הקובץ לא תקין, לא עדכנתי", "Bad file, nothing changed"); }
+                catch (System.IO.InvalidDataException) { text = wanted == null ? T("הבדיקה לא הצליחה, נסה שוב", "The check failed, try again") : T("הקובץ לא תקין, לא עדכנתי", "Bad file, nothing changed"); }
                 catch (System.IO.IOException) { text = T("העדכון נכשל. נסה שוב.", "The update failed. Try again."); }
                 catch (UnauthorizedAccessException) { text = T("אין הרשאה לעדכן בתיקייה", "No permission in this folder"); }
                 Later(delegate
