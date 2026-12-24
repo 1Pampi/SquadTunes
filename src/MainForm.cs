@@ -35,6 +35,7 @@ namespace SquadTunes
         Choice everyone, friends;
         Slider musicSlider, hearSlider;
         FlatButton power, test;
+        Control[] titleButtons;
         MenuItem trayPower, trayFriends;
         DateTime liveSince, tapeUntil, hearSet, listed;
         int directTicks;
@@ -45,10 +46,9 @@ namespace SquadTunes
         public MainForm(Settings settings, Engine engine, bool hidden)
         {
             this.settings = settings; this.engine = engine; startHidden = hidden;
-            try { SetPreferredAppMode(2); } catch (EntryPointNotFoundException) { } // dark menus
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) Look.Scale = g.DpiX / 96f;
-            Text = "SquadTunes"; BackColor = Look.Back; ForeColor = Look.Text;
-            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; AutoScaleMode = AutoScaleMode.None;
+            Text = "SquadTunes"; UseLook();
+            AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(Look.S(W), Look.S(H)); StartPosition = FormStartPosition.CenterScreen; KeyPreview = true; Icon = LoadIcon("app.ico", SystemInformation.IconSize);
             RememberPlace();
             LoadClips();
@@ -66,14 +66,6 @@ namespace SquadTunes
             RefreshStatus();
         }
 
-        void RememberPlace()
-        {
-            var place = new Rectangle(settings.X, settings.Y, Width, Height);
-            if (settings.X == int.MinValue) return;
-            foreach (var screen in Screen.AllScreens)
-                if (screen.WorkingArea.Contains(place)) { StartPosition = FormStartPosition.Manual; Location = place.Location; return; }
-        }
-
         // ---- layout -------------------------------------------------------
 
         T1 Put<T1>(Control parent, T1 c, float x, float y, float w, float h, float font, bool bold) where T1 : Control
@@ -81,6 +73,7 @@ namespace SquadTunes
             int px = Look.Rtl ? parent.Width - Look.S(x + w) : Look.S(x);
             c.SetBounds(px, Look.S(y), Look.S(w), Look.S(h));
             c.Font = Look.Font(font, bold);
+            spots.Add(c, new Spot { Place = new RectangleF(x, y, w, h) });
             parent.Controls.Add(c);
             return c;
         }
@@ -98,7 +91,8 @@ namespace SquadTunes
             foreach (Control c in Controls) old.Add(c);
             Controls.Clear();
             foreach (var c in old) c.Dispose();
-            var whole = new Rectangle(0, 0, Look.S(W), Look.S(H)); // a minimized window has no size of its own
+            var whole = new Rectangle(0, 0, Look.S(W), Look.S(H)); // built as in the drawing, and then fitted to the window
+            plans.Clear();
             main = new Panel { Bounds = whole, BackColor = Look.Back };
             options = new Panel { Bounds = whole, BackColor = Look.Back, Visible = page == 1 };
             phone = new Panel { Bounds = whole, BackColor = Look.Back, Visible = page == 2 };
@@ -109,7 +103,9 @@ namespace SquadTunes
             main.Visible = page == 0;
             Controls.Add(main); Controls.Add(options); Controls.Add(phone); Controls.Add(help); Controls.Add(board); Controls.Add(editor);
             BuildMain(); BuildOptions(); BuildPhone(); BuildHelp(); BuildBoard(); BuildEditor(); BuildTray();
+            foreach (var p in new[] { main, options, phone, help, board, editor }) { ThemeBars(p); p.Bounds = new Rectangle(Point.Empty, area); }
             building = false;
+            ArrangeShown();
             Push();
             RefreshStatus();
             RefreshPrograms();
@@ -118,7 +114,7 @@ namespace SquadTunes
         ProgramList AddList(Card card, float height, string name)
         {
             var list = Put(card, new ProgramList { ItemHeight = Look.S(38), IconOf = IconOf, AccessibleName = name }, 6, 44, Col - 12, height, 14, false);
-            SetWindowTheme(list.Handle, "DarkMode_Explorer", null);
+            ThemeBars(list);
             return list;
         }
 
@@ -127,9 +123,10 @@ namespace SquadTunes
             Put(main, new PictureBox { SizeMode = PictureBoxSizeMode.StretchImage, Image = Logo(), AccessibleName = "SquadTunes" }, M, 17, 42, 42, 14, false);
             Put(main, new Label2 { Text = "SquadTunes" }, M + 54, 13, 300, 28, 21, true);
             status = Put(main, new Label2 { ForeColor = Look.Dim }, M + 54, 41, 336, 22, 14, false);
-            Put(main, new FlatButton { Text = T("אפשרויות", "Options") }, W - M - 104, 20, 104, 36, 14, false).Click += delegate { Page(options); };
-            Put(main, new FlatButton { Text = T("טלפון", "Phone") }, W - M - 104 - 92, 20, 84, 36, 14, false).Click += delegate { Page(phone); };
-            Put(main, new FlatButton { Text = T("איך משתמשים?", "How to use") }, W - M - 104 - 92 - 122, 20, 114, 36, 14, false).Click += delegate { ShowFix(null); Page(help); };
+            titleButtons = new Control[] { null, null, null };
+            (titleButtons[2] = Put(main, new FlatButton { Text = T("אפשרויות", "Options") }, W - M - 104, 20, 104, 36, 14, false)).Click += delegate { Page(options); };
+            (titleButtons[1] = Put(main, new FlatButton { Text = T("טלפון", "Phone") }, W - M - 104 - 92, 20, 84, 36, 14, false)).Click += delegate { Page(phone); };
+            (titleButtons[0] = Put(main, new FlatButton { Text = T("איך משתמשים?", "How to use") }, W - M - 104 - 92 - 122, 20, 114, 36, 14, false)).Click += delegate { ShowFix(null); Page(help); };
 
             string what = T("מה החברים ישמעו?", "What will friends hear?"), where = T("איפה הם ישמעו אותך?", "Where will they hear you?");
             var card = Put(main, new Card(), M, 78, Col, 384, 14, false);
@@ -152,8 +149,8 @@ namespace SquadTunes
             voices.Switched = delegate(ProgramInfo p) { settings.Targets = Settings.Switch(settings.Targets, p.Exe); Know(p.Exe); directTicks = 0; Push(); };
 
             var who = Put(main, new Card(), Second, 258, Col, 46, 14, false);
-            everyone = Put(who, new Choice { Text = T("כולם שומעים", "Everyone hears"), Checked = !settings.OnlyFriends }, 6, 6, 168, 34, 14, true);
-            friends = Put(who, new Choice { Text = T("רק החברים", "Only friends"), Checked = settings.OnlyFriends }, 176, 6, 168, 34, 14, true);
+            everyone = Put(who, new Choice { Text = T("כולם שומעים", "Everyone hears"), Checked = !settings.OnlyFriends }, 6, 6, 168, 34, 14, true); Share(everyone, 0, 0.5f);
+            friends = Put(who, new Choice { Text = T("רק החברים", "Only friends"), Checked = settings.OnlyFriends }, 176, 6, 168, 34, 14, true); Share(friends, 0.5f, 1);
             friends.CheckedChanged += delegate { if (building || settings.OnlyFriends == friends.Checked) return; settings.OnlyFriends = friends.Checked; hearValue.Text = friends.Checked ? T("שקט", "Silent") : Percent(hearSlider.Value); Push(); };
 
             var vol = Put(main, new Card(), Second, 316, Col, 146, 14, false);
@@ -168,7 +165,8 @@ namespace SquadTunes
             musicSlider.Changed += delegate { settings.MusicVolume = musicSlider.Value; Push(); };
 
             power = Put(main, new FlatButton { Corner = 14 }, M, 476, W - 2 * M - 192 - 162, 62, 19, true);
-            Put(main, new FlatButton { Corner = 14, Text = T("לוח צלילים", "Sound board") }, W - M - 192 - 150, 476, 150, 62, 15, true).Click += delegate { Page(board); };
+            var toBoard = Put(main, new FlatButton { Corner = 14, Text = T("לוח צלילים", "Sound board") }, W - M - 192 - 150, 476, 150, 62, 15, true);
+            toBoard.Click += delegate { Page(board); };
             power.Click += delegate
             {
                 if (engine.InMicBlocked) SetupMic(false); else if (engine.InMicMoved && MicSetup.Available) SetupMic(true); else if (engine.Checked && !engine.CableFound) { if (MicSetup.Available) SetupMic(true); else OpenUrl(CableUrl); } else if (engine.SpeakerIsCable) FixSpeaker(); else SetLive(!engine.Broadcasting, false);
@@ -176,6 +174,10 @@ namespace SquadTunes
             test = Put(main, new FlatButton { Corner = 14 }, W - M - 180, 476, 180, 62, 14, false);
             test.Click += delegate { if (taping || DateTime.Now < tapeUntil) return; taping = true; engine.StartTape(TapeSeconds); RefreshStatus(); };
             hint = Put(main, new Label2 { Center = true, ForeColor = Look.Dim }, M, 546, W - 2 * M, 26, 13, false);
+
+            var plan = plans[main] = new Plan { Grows = card, Squeeze = new[] { new[] { 59f, 78, 15 }, new[] { 90f, 240, 44 }, new[] { 246f, 258, 4 }, new[] { 304f, 316, 4 }, new[] { 462f, 476, 6 }, new[] { 476f, 538, 18 }, new[] { 538f, 580, 12 } } };
+            Slim(card, 208); Slim(toBoard, 48); Slim(test, 48); Lines(Slim(hint, 38)); // about four programs before the list scrolls
+            plan.Rows.AddRange(new[] { new Control[] { power }, new Control[] { who }, new Control[] { card }, new Control[] { there }, new Control[] { vol }, new Control[] { toBoard, test }, new Control[] { hint } });
         }
 
         void SetHear()
@@ -225,6 +227,7 @@ namespace SquadTunes
         void Page(Panel p)
         {
             StopCapture();
+            Arrange(p);
             options.Visible = p == options; phone.Visible = p == phone; help.Visible = p == help; board.Visible = p == board; editor.Visible = p == editor; main.Visible = p == main;
             if (p == phone) { bluetooth.Refresh(); RefreshPhone(); }
             RefreshPrograms();
@@ -437,7 +440,7 @@ namespace SquadTunes
         public void ShowUp()
         {
             startHidden = false;
-            Show(); WindowState = FormWindowState.Normal; Activate();
+            Show(); if (WindowState == FormWindowState.Minimized) ShowWindow(Handle, 9); /* back to what it was, also the whole screen */ Activate();
             RefreshPrograms();
         }
 
@@ -462,21 +465,18 @@ namespace SquadTunes
         }
         protected override void OnActivated(EventArgs e) { base.OnActivated(e); SavePower(); RefreshPrograms(); }
         protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); StopCapture(); BeginInvoke((MethodInvoker)SavePower); }
-        protected override void OnResize(EventArgs e) { base.OnResize(e); if (IsHandleCreated && musicSlider != null) SavePower(); }
 
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            int on = 1, back = Look.Back.R | Look.Back.G << 8 | Look.Back.B << 16;
-            DwmSetWindowAttribute(Handle, 20, ref on, 4);
-            DwmSetWindowAttribute(Handle, 35, ref back, 4); // the title bar continues the window
+            PaintFrame();
             meterTimer.Interval = 1000;
             meterTimer.Start();
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            if (WindowState == FormWindowState.Normal && Visible) { settings.X = Left; settings.Y = Top; }
+            KeepPlace();
             if (!quitting && settings.HideOnClose && e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true; StopCapture(); Hide();
@@ -498,6 +498,7 @@ namespace SquadTunes
             {
                 if (m.WParam.ToInt64() > App.Number) { quitting = true; BeginInvoke((MethodInvoker)Close); } else ShowUp();
             }
+            else if (m.Msg == 0x001A && settings.Theme == 0 && IsHandleCreated) Later(FollowLook); // a setting of Windows changed, maybe the look
             base.WndProc(ref m);
         }
 

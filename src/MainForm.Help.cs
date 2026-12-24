@@ -26,16 +26,20 @@ namespace SquadTunes
             {
                 stepMarks[i] = Put(card, new Label2 { Center = true }, 14, 14 + i * 62, 36, 46, 20, true);
                 Put(card, new Label2 { Text = names[i] }, 60, 12 + i * 62, W - 2 * M - 80, 26, 15, true);
-                stepStates[i] = Put(card, new Label2(), 60, 37 + i * 62, W - 2 * M - 80, 24, 13, false);
+                stepStates[i] = Put(card, new Label2(), 60, 38 + i * 62, W - 2 * M - 80, 24, 13, false);
             }
-            var more = Put(help, new Card(), M, 420, W - 2 * M, 140, 14, false);
+            SpotOf(card).Spread = true; Slim(card, 528);
+            var more = fixCard = Put(help, new Card(), M, 420, W - 2 * M, 140, 14, false);
             fixTitle = Put(more, new Label2(), 16, 10, W - 2 * M - 32, 26, 15, true);
             fixText = Put(more, new Label2 { Wrap = true, ForeColor = Look.Dim }, 16, 40, W - 2 * M - 32, 94, 13, false);
+            var plan = plans[help] = new Plan();
+            plan.Rows.AddRange(new[] { new Control[] { card }, new Control[] { more } });
             ShowFix(fixFor);
             RefreshHelp();
         }
 
         Label2 fixTitle, fixText;
+        Card fixCard;
         string fixFor; // the program whose "?" was pressed, or null for general help
 
         void ShowFix(string exe)
@@ -62,6 +66,7 @@ namespace SquadTunes
                 : T(
                 "• ליד כל משחק יש סימן ?. לחץ עליו כדי לראות מה להגדיר בו.\n• המיקרופון במשחק צריך להיות פתוח. אם מדברים עם כפתור, צריך להחזיק אותו.\n• בנגן עצמו השאר עוצמה מלאה. כדי לשמוע חלש יותר השתמש ב\"עוצמה אצלי\".",
                 "• Every game has a ? next to it. Press it to see what to set there.\n• Your microphone must be open in the game. With push to talk, hold the key.\n• Keep the player's own volume full. To hear it quieter, use \"Volume for me\".");
+            if (help.Visible && !building) Arrange(help); // another text, another height
         }
 
         void Step(int i, bool done, string text)

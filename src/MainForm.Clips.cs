@@ -59,14 +59,15 @@ namespace SquadTunes
             Put(board, new Label2 { Text = T("לוח צלילים", "Sound board") }, M, 18, 300, 36, 22, true);
             Put(board, new FlatButton { Text = T("חזרה", "Back") }, W - M - 104, 20, 104, 36, 14, false).Click += delegate { Page(main); };
 
-            Put(board, new FlatButton { Text = T("+ מקובץ", "+ From a file"), Fill = Look.Live, Ink = Look.Ink }, M, 68, 150, 40, 14, true).Click += delegate { PickFile(); };
+            var add = Put(board, new FlatButton { Text = T("+ מקובץ", "+ From a file"), Fill = Look.Live, Ink = Look.Ink }, M, 68, 150, 40, 14, true);
+            add.Click += delegate { PickFile(); };
             keepLast = Put(board, new FlatButton { Text = T("לשמור את 30 השניות האחרונות", "Keep the last 30 seconds") }, M + 160, 68, 260, 40, 14, false);
             keepLast.Click += delegate { KeepLast(false); };
             stopClips = Put(board, new FlatButton { Text = T("עצור הכול", "Stop all") }, W - M - 150, 68, 150, 40, 14, false);
             stopClips.Click += delegate { StopClips(); };
 
             shelf = Put(board, new Panel { AutoScroll = true, BackColor = Look.Back }, M, 122, W - 2 * M, 288, 14, false);
-            SetWindowTheme(shelf.Handle, "DarkMode_Explorer", null);
+            ThemeBars(shelf);
             board.AllowDrop = true;
             board.DragEnter += delegate(object s, DragEventArgs e) { e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; };
             board.DragDrop += delegate(object s, DragEventArgs e)
@@ -82,7 +83,7 @@ namespace SquadTunes
             for (int i = 0; i < 3; i++)
             {
                 int n = i;
-                var c = Put(who, new Choice { Text = names[i], Checked = settings.ClipWho == i }, 6 + i * 113, 34, 110, 32, 13, true);
+                var c = Put(who, new Choice { Text = names[i], Checked = settings.ClipWho == i }, 6 + i * 113, 34, 110, 32, 13, true); Share(c, i / 3f, (i + 1) / 3f);
                 c.CheckedChanged += delegate { if (!building && c.Checked) { settings.ClipWho = n; settings.Save(); } };
             }
             string volume = T("עוצמה", "Volume");
@@ -93,24 +94,25 @@ namespace SquadTunes
             var keys = Put(board, new Card(), Second, 446, Col, 114, 14, false);
             AddKey(keys, SaveKey, T("לשמור 30 שניות", "Keep 30 seconds"), 16);
             AddKey(keys, StopKey, T("עצור הכול", "Stop all"), 62);
+            var plan = plans[board] = new Plan { Grows = shelf, Squeeze = new[] { new[] { 130f, 240, 140 } } };
+            Slim(shelf, 264); Lines(Slim(boardHelp, 38));
+            plan.Rows.AddRange(new[] { new Control[] { add, stopClips }, new Control[] { keepLast }, new Control[] { shelf }, new Control[] { boardHelp }, new Control[] { who }, new Control[] { keys } });
             FillShelf();
         }
 
         void FillShelf()
         {
             if (shelf == null) return;
-            const int across = 5, w = 132, h = 124, gap = 8;
             int top = -shelf.AutoScrollPosition.Y;
             shelf.SuspendLayout();
-            shelf.AutoScrollPosition = Point.Empty; // places below are counted from the top
+            shelf.AutoScrollPosition = Point.Empty;
             var old = new List<Control>(); foreach (Control c in shelf.Controls) old.Add(c);
             shelf.Controls.Clear(); foreach (var c in old) c.Dispose();
             tiles = new ClipTile[clips.Items.Count];
             for (int i = 0; i < tiles.Length; i++)
             {
                 var c = clips.Items[i];
-                var t = tiles[i] = Put(shelf, new ClipTile { Text = c.Name, Picture = PictureOf(c), AccessibleName = c.Name }, i % across * (w + gap), i / across * (h + gap), w, h, 14, true);
-                if (Look.Rtl && tiles.Length > across * 2) t.Left -= SystemInformation.VerticalScrollBarWidth; // it stands on the left and moves everything
+                var t = tiles[i] = Put(shelf, new ClipTile { Text = c.Name, Picture = PictureOf(c), AccessibleName = c.Name }, 0, 0, 132, 124, 14, true);
                 t.Click += delegate { PlayClip(c); };
                 t.Edit += delegate { EditClip(c); };
             }
@@ -118,9 +120,37 @@ namespace SquadTunes
                 Put(shelf, new Label2 { Wrap = true, Center = true, ForeColor = Look.Dim, Text = T(
                     "אין עדיין קטעים.\n\nגרור לכאן שיר או סרטון מהמחשב,\nאו לחץ בזמן שידור על ״לשמור את 30 השניות האחרונות״.",
                     "No clips yet.\n\nDrag a song or a video here,\nor press \"Keep the last 30 seconds\" while sharing.") }, 60, 90, W - 2 * M - 120, 110, 15, false);
+            PlaceTiles();
             shelf.ResumeLayout();
             shelf.AutoScrollPosition = new Point(0, top);
             ShowKeys();
+        }
+
+        // As many in a row as fit, and the rest of the width is shared between them.
+        void PlaceTiles()
+        {
+            const float gap = 8;
+            float w = shelf.Width / Look.Scale;
+            int top = shelf.AutoScrollPosition.Y;
+            if (tiles.Length == 0)
+            {
+                foreach (Control c in shelf.Controls) c.SetBounds(Look.S(10), Math.Max(0, (shelf.Height - Look.S(130)) / 2), shelf.Width - Look.S(20), Look.S(130));
+                return;
+            }
+            int across = 1; float each = 0, high = 0, wide = w;
+            for (int pass = 0; pass < 2; pass++) // the second time with room for the scroll bar
+            {
+                across = Math.Max(2, (int)((wide + gap + 0.5f) / (132 + gap)));
+                each = (wide - gap * (across - 1)) / across; high = each * 9 / 16 + 50;
+                if (((tiles.Length + across - 1) / across) * (high + gap) - gap <= shelf.Height / Look.Scale + 0.5f) break;
+                wide = w - SystemInformation.VerticalScrollBarWidth / Look.Scale;
+            }
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                float x = i % across * (each + gap);
+                int left = Look.S(Look.Rtl ? wide - x - each : x), right = Look.S(Look.Rtl ? wide - x : x + each); // never one point too wide
+                tiles[i].SetBounds(left, Look.S(i / across * (high + gap)) + top, right - left, Look.S(high));
+            }
         }
 
         // Reads a picture once and leaves the file free.
@@ -299,12 +329,14 @@ namespace SquadTunes
             Put(editor, new FlatButton { Text = T("ביטול", "Cancel") }, W - M - 104, 20, 104, 36, 14, false).Click += delegate { CloseDraft(); Page(board); };
 
             var cut = Put(editor, new Card(), M, 70, W - 2 * M, 230, 14, false);
-            cutTime = Put(cut, new Label2(), 16, 10, 440, 28, 15, true);
+            cutTime = Slim(Put(cut, new Label2(), 16, 10, 440, 28, 15, true), 16, 10, 0, 28); Slim(cut, 292);
             hearCut = Put(cut, new FlatButton { Text = T("▶  לשמוע", "▶  Listen") }, W - 2 * M - 16 - 130, 8, 130, 32, 14, false);
+            Slim(hearCut, 16, 242, 0, 36);
             hearCut.Click += delegate { HearCut(); };
             wave = Put(cut, new WaveView { AccessibleName = T("התחלה וסוף", "Start and end") }, 16, 50, W - 2 * M - 32, 144, 14, false);
+            Slim(wave, 16, 50, 0, 144);
             wave.Changed += delegate { d.From = wave.From; d.To = wave.To; ShowCut(d); if (d.Video) WantFrame(d); };
-            cutHelp = Put(cut, new Label2 { Center = true }, 16, 200, W - 2 * M - 32, 22, 13, false);
+            cutHelp = Lines(Slim(Put(cut, new Label2 { Center = true }, 16, 200, W - 2 * M - 32, 22, 13, false), 16, 199, 0, 38));
 
             var look = Put(editor, new Card(), M, 312, Col, 152, 14, false);
             face = Put(look, new PictureView { AccessibleName = T("תמונה", "Picture") }, 14, 14, 160, 90, 14, false);
@@ -322,14 +354,18 @@ namespace SquadTunes
             Put(info, new Label2 { Text = T("שם", "Name") }, 16, 20, 60, 30, 14, false);
             var box = Put(info, new Panel { BackColor = Look.Raised }, 84, 18, Col - 100, 34, 14, false);
             var name = new TextBox { BorderStyle = BorderStyle.None, BackColor = Look.Raised, ForeColor = Look.Text, MaxLength = 40, Text = d.Name, AccessibleName = T("שם", "Name"), Font = Look.Font(15, false) };
-            box.Controls.Add(name); name.SetBounds(Look.S(10), (box.Height - name.Height) / 2, box.Width - Look.S(20), name.Height);
+            box.Controls.Add(name); name.SetBounds(Look.S(10), (box.Height - name.Height) / 2, box.Width - Look.S(20), name.Height); name.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             name.TextChanged += delegate { d.Name = name.Text; face.Text = name.Text; };
             AddKey(info, DraftKey, T("מקש", "Key"), 66);
             Put(info, new Label2 { ForeColor = Look.Dim, Text = T("אפשר גם צירוף מקשים או כפתור צדדי בעכבר.", "A combination or a side mouse button also works.") }, 16, 110, Col - 32, 24, 13, false);
 
             saveCut = Put(editor, new FlatButton { Corner = 14, Fill = Look.Live, Ink = Look.Ink }, M, 476, d.Old == null ? W - 2 * M : W - 2 * M - 192, 62, 19, true);
             saveCut.Click += delegate { SaveDraft(d); };
-            if (d.Old != null) Put(editor, new FlatButton { Corner = 14, Text = T("מחיקה", "Delete") }, W - M - 180, 476, 180, 62, 14, false).Click += delegate { DeleteClip(d.Old); };
+            FlatButton remove = null;
+            if (d.Old != null) { remove = Put(editor, new FlatButton { Corner = 14, Text = T("מחיקה", "Delete") }, W - M - 180, 476, 180, 62, 14, false); remove.Click += delegate { DeleteClip(d.Old); }; }
+            var plan = plans[editor] = new Plan();
+            plan.Rows.AddRange(new[] { new Control[] { cut }, new Control[] { look }, new Control[] { info }, remove == null ? new Control[] { saveCut } : new Control[] { saveCut, remove } });
+            if (!building && editor.Visible) Arrange(editor);
             ShowDraft(d); ShowKeys();
         }
 

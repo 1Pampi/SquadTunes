@@ -28,6 +28,7 @@
 | שלט מהטלפון | ✓ | ✓ | ✓ |
 | "מה החברים שומעים?" ו"איך משתמשים?" | ✓ | ✓ | ✓ |
 | עדכון מתוך האפליקציה | ✓ | ✓ | ✓ |
+| מסך מפוצל, חלון בכל גודל, ומראה כהה או בהיר לפי המערכת | מגרסה 1.9.0 | מגרסת ניסיון 4 | מגרסת ניסיון 4 |
 | קיצורים באמצע משחק | ✓ | ✓ | דרך הגדרות המקלדת |
 | שירים מהטלפון בבלוטות׳ | רק אתם שומעים | אין | עוד לא נוסה |
 
@@ -61,6 +62,12 @@
 את כל הקיצורים אפשר להחליף באפשרויות: מקש אחד, צירוף מקשים, או כפתור אמצעי או צדדי בעכבר.
 
 הכפתור "מה החברים שומעים?" מקליט חמש שניות ומשמיע לכם בדיוק את מה שעובר לחברים. ההקלטה נשארת בזיכרון ונמחקת.
+
+### מסך מפוצל ומראה
+
+- **ליד המשחק או Discord:** גוררים את החלון לצד המסך, לוחצים `Win` עם חץ, או עומדים עם העכבר על כפתור ההגדלה ובוחרים מקום. החלון מסתדר לבד בחצי מסך, בשליש, ברבע ובמסך מלא, ונפתח בפעם הבאה באותו מקום ובאותו גודל.
+- **כהה או בהיר:** האפליקציה עוקבת אחרי Windows ומתחלפת מיד יחד איתה. באפשרויות, תחת "מראה", אפשר לבחור תמיד כהה או תמיד בהיר.
+- **שפה:** בפתיחה הראשונה האפליקציה עולה בשפה של Windows.
 
 ## לוח צלילים
 
@@ -129,6 +136,7 @@ The sound board plays short clips to your friends at the press of a key. Keep th
 | `src/MicLink.cs`, `src/MicSetup.cs` | Sends the music to the component; installs and removes it |
 | `mic/` | The microphone component (C++) |
 | `src/AppRoute.cs`, `src/Routes.cs` | Only with VB-CABLE: gives chosen programs the virtual microphone, and returns it |
+| `src/MainForm.Layout.cs` | Fits the window to any size, and follows the light or dark look of Windows |
 | `src/MainForm*.cs`, `src/Controls.cs`, `src/ClipViews.cs`, `src/Shortcuts.cs` | Window, tray, shortcuts |
 
 MIT license. The microphone component is based on [Somike](https://github.com/Eric-MR/somike) by Eric-MR and the Somike contributors, MIT license, see [mic/LICENSE-somike.txt](mic/LICENSE-somike.txt).

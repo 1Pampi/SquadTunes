@@ -14,7 +14,9 @@ namespace SquadTunes
         }
 
         public string Program = "", MicId = "", RemoteKey = "", Known = "", Targets = "discord.exe;cs2.exe";
-        public int X = int.MinValue, Y;
+        public int X = int.MinValue, Y, Wide, High;
+        public bool Full;
+        public int Theme; // 0 like Windows, 1 dark, 2 light
         public float MusicVolume = 0.5f;
         public bool OnlyFriends, Duck = true, Cue = true, English, AutoBroadcast, HideOnClose = true, TipShown, InStartMenu = true, KeepDevices = true, AutoConnect = true, Remote;
         public float ClipVolume = 0.7f;
@@ -57,12 +59,16 @@ namespace SquadTunes
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+            if (map.Count == 0) English = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "he"; // the first time: the language of Windows
             string v;
             if (map.TryGetValue("program", out v)) Program = v;
             if (map.TryGetValue("micId", out v)) MicId = v;
             if (map.TryGetValue("targets", out v)) Targets = v;
             int x, y;
             if (map.TryGetValue("x", out v) && int.TryParse(v, out x) && map.TryGetValue("y", out v) && int.TryParse(v, out y)) { X = x; Y = y; }
+            if (map.TryGetValue("wide", out v) && int.TryParse(v, out x) && map.TryGetValue("high", out v) && int.TryParse(v, out y)) { Wide = x; High = y; }
+            Full = Flag(map, "full", Full);
+            Theme = (int)Number(map, "theme", Theme, 2f);
             MusicVolume = Number(map, "music", MusicVolume, 1f);
             ClipVolume = Number(map, "clips", ClipVolume, 1f);
             ClipWho = (int)Number(map, "clipWho", ClipWho, 2f);
@@ -94,7 +100,8 @@ namespace SquadTunes
                 "program=" + Program, "targets=" + Targets, "micId=" + MicId, "music=" + MusicVolume.ToString(c), "clips=" + ClipVolume.ToString(c), "clipWho=" + ClipWho,
                 "onlyFriends=" + OnlyFriends, "duck=" + Duck, "cue=" + Cue, "english=" + English,
                 "autoBroadcast=" + AutoBroadcast, "hideOnClose=" + HideOnClose, "tipShown=" + TipShown, "startMenu=" + InStartMenu, "keepDevices=" + KeepDevices, "autoConnect=" + AutoConnect, "known=" + Known, "remote=" + Remote, "remoteKey=" + RemoteKey };
-            if (X != int.MinValue) { lines.Add("x=" + X); lines.Add("y=" + Y); }
+            if (X != int.MinValue) { lines.Add("x=" + X); lines.Add("y=" + Y); lines.Add("wide=" + Wide); lines.Add("high=" + High); lines.Add("full=" + Full); }
+            lines.Add("theme=" + Theme);
             for (int i = 0; i < Devices.Length; i++) lines.Add("device" + i + "=" + Devices[i]);
             for (int i = 0; i < Keys.Length; i++) lines.Add(KeyName(i) + "=" + Keys[i]);
             try

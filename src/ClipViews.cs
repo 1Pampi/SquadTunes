@@ -14,7 +14,7 @@ namespace SquadTunes
         public event EventHandler Edit;
         float progress = -1;
         bool hover, corner;
-        public ClipTile() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); Cursor = Cursors.Hand; }
+        public ClipTile() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer, true); Cursor = Cursors.Hand; }
 
         // From 0 to 1 while playing, otherwise -1.
         public void ShowProgress(float p)
@@ -77,7 +77,7 @@ namespace SquadTunes
             int sum = 0; foreach (char c in name) sum += c;
             using (var b = new SolidBrush(colors[sum % colors.Length])) g.FillRectangle(b, r);
             string first = name.Trim() == "" ? "♪" : System.Globalization.StringInfo.GetNextTextElement(name.Trim());
-            using (var big = new Font(font.FontFamily, r.Height * 0.42f, FontStyle.Bold, GraphicsUnit.Pixel)) TextRenderer.DrawText(g, first, big, r, Look.Text, Look.Flags(true));
+            using (var big = new Font(font.FontFamily, r.Height * 0.42f, FontStyle.Bold, GraphicsUnit.Pixel)) TextRenderer.DrawText(g, first, big, r, Color.FromArgb(241, 239, 234), Look.Flags(true)); // on a dark colour in both looks
         }
     }
 
@@ -94,7 +94,7 @@ namespace SquadTunes
         public event EventHandler Changed;
         public WaveView()
         {
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Selectable, true);
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Selectable, true);
             TabStop = true; AccessibleRole = AccessibleRole.Slider;
         }
 
@@ -208,7 +208,7 @@ namespace SquadTunes
     sealed class PictureView : Control
     {
         public Image Picture;
-        public PictureView() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); SetStyle(ControlStyles.Selectable, false); TabStop = false; AccessibleRole = AccessibleRole.Graphic; }
+        public PictureView() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer, true); SetStyle(ControlStyles.Selectable, false); TabStop = false; AccessibleRole = AccessibleRole.Graphic; }
         protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
         protected override void OnPaint(PaintEventArgs e)
         {
