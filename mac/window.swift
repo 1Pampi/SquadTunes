@@ -377,14 +377,17 @@ struct Main: View {
     /// Any size: half a screen, a third, or all of it. Two columns when there is room, and otherwise one.
     var body: some View {
         GeometryReader { box in
-            ScrollView { page(min(box.size.width, 1180), box.size.height).frame(maxWidth: .infinity) }
+            ScrollView { page(min(box.size.width - bar, 1180), box.size.height).frame(maxWidth: .infinity) }
         }
-        .background(Color.back).foregroundStyle(Color.bright).environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight)
+        .frame(minWidth: 400, minHeight: 360).background(Color.back).foregroundStyle(Color.bright).environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight)
         .sheet(item: $model.draft) { Editor(draft: $0, model: model, keys: model.keys) }
         .sheet(isPresented: $model.phoneOpen) { Phone(model: model) }
         .sheet(isPresented: $model.optionsOpen) { Options(model: model, keys: model.keys, updater: model.updater) }
         .sheet(isPresented: $model.helpOpen) { Help(model: model) }
     }
+
+    /// With a mouse the scroll bar takes room of its own.
+    private var bar: Double { NSScroller.preferredScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0 }
 
     @ViewBuilder private var more: some View {
         Button(say("שלט מהטלפון", "Phone remote")) { model.phoneOpen = true }.buttonStyle(Key(height: 34))
@@ -507,7 +510,7 @@ struct Main: View {
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let host = NSHostingController(rootView: Main(model: model))
-        host.sizingOptions = []
+        host.sizingOptions = .minSize
         window = NSWindow(contentViewController: host)
         window.title = "SquadTunes"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
