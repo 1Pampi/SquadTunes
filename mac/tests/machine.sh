@@ -38,6 +38,7 @@ if ! $T texts "$$" > "$TMPDIR/may" 2>&1 && grep -q "no permission" "$TMPDIR/may"
   sudo log show --last 1m --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null | grep -i accessibility | cut -c1-500 | tail -8
 fi
 code=0
+bash mac/tests/weak.sh
 bash mac/tests/board.sh || code=1
 bash mac/tests/window.sh || code=1
 bash mac/tests/more.sh || code=1
