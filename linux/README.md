@@ -11,7 +11,7 @@
 - Python 3.9 ומעלה (כבר מותקן כמעט תמיד) ודפדפן.
 
 ## התקנה
-הורד את [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes-linux.tar.gz), חלץ אותו, פתח מסוף בתיקייה שנוצרה והרץ:
+הורד את [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-2/SquadTunes-linux.tar.gz), חלץ אותו, פתח מסוף בתיקייה שנוצרה והרץ:
 
 ```
 python3 squadtunes.py --install
@@ -24,7 +24,7 @@ SquadTunes תופיע בתפריט התוכנות. לא צריך סיסמה. ל�
 2. היכנס לשיחה. דיסקורד והמשחק מופיעים לבד תחת "איפה ישמעו?". דפדפנים ותוכנות הקלטה כבויים שם עד שתדליק.
 3. לחץ "התחל שידור".
 
-יש גם "רק החברים", עוצמה נפרדת לך ולהם, לוח צלילים עם תמונות, שמירת 30 השניות האחרונות ושלט מהטלפון.
+המוזיקה נחלשת לבד כשאתה מדבר (אפשר לכבות בהגדרות). יש גם "רק החברים", עוצמה נפרדת לך ולהם, לוח צלילים עם תמונות, שמירת 30 השניות האחרונות ושלט מהטלפון.
 
 סגירת החלון לא עוצרת את השידור. ליציאה: הגדרות, ואז "לצאת".
 
@@ -39,7 +39,7 @@ SquadTunes תופיע בתפריט התוכנות. לא צריך סיסמה. ל�
 | `squadtunes --keep` | שומרת את 30 השניות האחרונות |
 
 ## מה עוד אין
-הנמכת המוזיקה כשאתה מדבר, עדכון מתוך האפליקציה, ושירים מהטלפון בבלוטות'.
+עדכון מתוך האפליקציה, ושירים מהטלפון בבלוטות'.
 
 </div>
 
@@ -53,13 +53,13 @@ Friends in Discord, CS2 and any other call hear your music next to your voice, o
 
 **Needs:** PipeWire 0.3.65 or newer (Ubuntu 23.04, Debian 12, Fedora 38 and later), Python 3.9 or newer, and a browser.
 
-**Install:** download [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/latest/download/SquadTunes-linux.tar.gz), unpack it, open a terminal in its folder and run `python3 squadtunes.py --install`. No password is needed. To remove it: `squadtunes --uninstall`.
+**Install:** download [`SquadTunes-linux.tar.gz`](https://github.com/1Pampi/SquadTunes/releases/download/linux-trial-2/SquadTunes-linux.tar.gz), unpack it, open a terminal in its folder and run `python3 squadtunes.py --install`. No password is needed. To remove it: `squadtunes --uninstall`.
 
 **Use:** play something and choose it under "What will friends hear?", join a call, and press "Start sharing". Discord and games appear by themselves; browsers and recorders are off until you turn them on. Closing the window does not stop sharing: quit from the settings.
 
 **Shortcut keys:** add a custom shortcut in your system's keyboard settings with `squadtunes --toggle`, `--clip 1`, `--stop` or `--keep`.
 
-**Not here yet:** lowering the music while you talk, updating from inside the app, and music from the phone over Bluetooth.
+**Not here yet:** updating from inside the app, and music from the phone over Bluetooth.
 
 ## How it works
 `pw-link` joins the program's sound to the recording streams of the voice programs, where PipeWire mixes it with the microphone. Small `pw-loopback` helpers give friends and you separate volumes. The kernel stops them if the app dies, and a guard process gives you back the direct sound. The app sleeps until PipeWire reports a change. The window is a local page that answers only this computer; the phone remote is off until you turn it on and needs the secret code.

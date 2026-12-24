@@ -95,6 +95,17 @@ class Window(unittest.TestCase):
         self.assertEqual(st.give_back(self.g, {(11, 201)}), set())                             # it is already back
         self.assertEqual(st.give_back(away, {(777, 201)}), set())                              # the program was closed
 
+    def test_the_ear_hears_only_the_microphone(self):
+        g = st.Graph(WORLD + self.MORE + [node(400, REC, st.EAR + "1"), port(401, 400, "input", "MONO"), link(402, 31, 41), link(403, 221, 51)])
+        self.assertEqual({l for l in st.plan(g, ["spotify"], {}) if l[1] == 401}, {(81, 401)})
+
+    def test_speech(self):
+        s, quiet, voice = st.Speech(), [30, -30] * 240, [2000, -2000] * 240
+        self.assertFalse([s.hear(quiet, 0.06) for _ in range(50)][-1] or s.on)
+        self.assertTrue(s.hear(voice, 0.06) and s.on)
+        self.assertTrue([s.hear(quiet, 0.06) for _ in range(5)] and s.on)       # a breath between words
+        self.assertTrue([s.hear(quiet, 0.06) for _ in range(6)] and not s.on)
+
     def test_wine_games_by_their_own_name(self):
         g = st.Graph([node(1, REC, "x", "wine64-preloader", **{"application.name": "Game.exe"})])
         self.assertEqual(g.program(1), "Game.exe")

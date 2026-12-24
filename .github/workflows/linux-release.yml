@@ -1,0 +1,25 @@
+name: Linux trial
+on:
+  push:
+    tags: ['linux-trial-*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pack
+        run: git archive --format=tar.gz --prefix=SquadTunes-linux/ -o SquadTunes-linux.tar.gz HEAD:linux
+      - name: The file that people download works
+        run: |
+          mkdir out && tar -xzf SquadTunes-linux.tar.gz -C out && cd out/SquadTunes-linux
+          python3 squadtunes.py --version
+          python3 tests/test_plan.py && python3 tests/test_app.py
+      - name: Publish, without touching the newest Windows version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { cat linux/NOTES.md; echo; echo "SHA-256: \`$(sha256sum SquadTunes-linux.tar.gz | cut -d' ' -f1)\`"; } > notes.md
+          gh release create "$GITHUB_REF_NAME" SquadTunes-linux.tar.gz --prerelease --latest=false --title "SquadTunes for Linux: trial ${GITHUB_REF_NAME##*-}" --notes-file notes.md
