@@ -39,9 +39,9 @@ jobs:
         shell: cmd
         run: |
           %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /platform:x64 /codepage:65001 /main:FitTest /win32manifest:src\app.manifest /resource:src\app.ico,app.ico /resource:src\live.ico,live.ico /resource:src\remote.html,remote.html /lib:C:\Windows\System32\WinMetadata @src\refs.rsp /out:build\fit.exe src\*.cs tests\FitTest.cs || exit /b 1
-          build\fit.exe build\fit-dark dark 1 > fit.txt
+          build\fit.exe build\fit-dark dark 1 > fit.txt 2>&1
           set A=%ERRORLEVEL%
-          build\fit.exe build\fit-light light 1.5 >> fit.txt
+          build\fit.exe build\fit-light light 1.5 >> fit.txt 2>&1
           if errorlevel 1 set A=1
           type fit.txt
           powershell -NoProfile -Command "'::notice title=window::' + ((Get-Content fit.txt -Encoding UTF8 | Select-Object -First 40) -replace '%%', '%%25' -join '%%0A')"

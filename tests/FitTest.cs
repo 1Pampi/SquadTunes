@@ -93,7 +93,7 @@ static class FitTest
             if (SquadTunes.Look.Dark != dark || ((Panel)Field(f, "main")).BackColor != SquadTunes.Look.Back || !((Panel)Field(f, "board")).Visible) Bad("the look does not follow Windows");
             if (Environment.GetEnvironmentVariable("CI") == "true") // seen on the screen, so only on a test machine
             {
-                f.WindowState = FormWindowState.Maximized; Pump(200); f.WindowState = FormWindowState.Minimized; Pump(200); Call(f, "ShowUp"); Pump(200);
+                Console.WriteLine("whole screen"); f.WindowState = FormWindowState.Maximized; Pump(200); Console.WriteLine("minimized"); f.WindowState = FormWindowState.Minimized; Pump(200); Console.WriteLine("back"); Call(f, "ShowUp"); Pump(200);
                 if (f.WindowState != FormWindowState.Maximized) Bad("a whole-screen window came back as " + f.WindowState);
                 Call(f, "KeepPlace"); if (!set.Full || set.Wide != f.RestoreBounds.Width) Bad("the whole screen is not remembered");
                 f.WindowState = FormWindowState.Normal; Pump(100);
