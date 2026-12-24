@@ -101,7 +101,7 @@ button, .key { transition: transform .12s ease-out, filter .12s; } button:active
 
 <dialog id="options" aria-labelledby="optionsTitle">
 <h2 id="optionsTitle"></h2>
-<div class="list"><button id="keep" role="switch"><span></span><i></i></button><button id="remote" role="switch"><span></span><i></i></button></div>
+<div class="list"><button id="duck" role="switch"><span></span><i></i></button><button id="keep" role="switch"><span></span><i></i></button><button id="remote" role="switch"><span></span><i></i></button></div>
 <canvas id="code" role="img" hidden></canvas>
 <p class="hint" id="remoteNote"></p>
 <button class="key" id="newkey" hidden></button>
@@ -116,7 +116,7 @@ const he = { start: "התחל שידור", stop: "עצור שידור", everyone
   clipsave: "לשמור 30 שניות", clipstop: "עצור הכול", lost: "אין חיבור למחשב. בדוק ש־SquadTunes פתוחה ושהטלפון באותה רשת.", closed: "SquadTunes נסגרה. פתח אותה שוב מהתפריט.", scan: "סרוק שוב את הקוד שבהגדרות של SquadTunes.",
   s_choose: "בחר למטה מה החברים ישמעו", s_off: "מוכן לשידור", s_noone: "מחכה לדיסקורד או למשחק עם מיקרופון פתוח", s_silent: "מחובר. עכשיו תנגן משהו", s_sending: "שומעים אותך ב־", s_nosound: "מערכת השמע לא עונה. מנסה שוב...",
   where: "איפה ישמעו?", noPrograms: "נגן משהו, והתוכנה תופיע כאן.", noTargets: "היכנס לשיחה בדיסקורד או במשחק, והם יופיעו כאן.", noClips: "הוסף שיר או סרטון, או שמור את 30 השניות האחרונות.", add: "להוסיף קובץ", who0: "כולם", who1: "רק החברים", who2: "רק אני", clipVolume: "עוצמת הקטעים",
-  more: "הגדרות", close: "סגור", quit: "לצאת מ־SquadTunes", keep: "לזכור את 30 השניות האחרונות", remote: "שלט מהטלפון", newkey: "קוד חדש, וניתוק כל הטלפונים", code: "קוד לסריקה בטלפון",
+  more: "הגדרות", close: "סגור", quit: "לצאת מ־SquadTunes", duck: "להנמיך מוזיקה כשאני מדבר", keep: "לזכור את 30 השניות האחרונות", remote: "שלט מהטלפון", newkey: "קוד חדש, וניתוק כל הטלפונים", code: "קוד לסריקה בטלפון",
   remoteNote: "סרוק עם מצלמת הטלפון. הטלפון צריך להיות באותו אינטרנט ביתי. הקוד סודי: מי שסרק אותו יכול לשלוט ב־SquadTunes.", r_network: "המחשב לא מחובר לרשת ביתית.", r_port: "השלט לא נפתח. ייתכן שתוכנה אחרת תופסת את המקום שלו.",
   keysTitle: "מקשי קיצור", keysNote: "בהגדרות המקלדת של המחשב הוסף קיצור מותאם אישית, והדבק אחת מהפקודות: שידור, קטע לפי מספר או שם, עצירה, שמירת 30 שניות.",
   editor: "עריכת קטע", name: "שם הקטע", from: "התחלה", to: "סוף", listen: "להשמיע לי", quiet: "עצור", picture: "תמונה מקובץ", frame: "תמונה מהרגע הזה", noPicture: "בלי תמונה", save: "שמור", cancel: "ביטול", before: "הזז אחורה", after: "הזז קדימה", remove: "מחק", sure: "ללחוץ שוב כדי למחוק", edit: "עריכה של ",
@@ -125,7 +125,7 @@ const en = { start: "Start sharing", stop: "Stop sharing", everyone: "Everyone h
   clipsave: "Keep 30 seconds", clipstop: "Stop all", lost: "Can't reach the computer. Check that SquadTunes is open and the phone is on the same network.", closed: "SquadTunes was closed. Open it again from the menu.", scan: "Scan the code in SquadTunes' settings again.",
   s_choose: "Choose below what friends will hear", s_off: "Ready to share", s_noone: "Waiting for Discord or a game with an open microphone", s_silent: "Connected. Now play something", s_sending: "Friends hear you in ", s_nosound: "The sound system does not answer. Trying again...",
   where: "Where will they hear?", noPrograms: "Play something, and the program appears here.", noTargets: "Join a call in Discord or a game, and it appears here.", noClips: "Add a song or a video, or keep the last 30 seconds.", add: "Add a file", who0: "Everyone", who1: "Only friends", who2: "Only me", clipVolume: "Clip volume",
-  more: "Settings", close: "Close", quit: "Quit SquadTunes", keep: "Remember the last 30 seconds", remote: "Phone remote", newkey: "New code, disconnect all phones", code: "Code to scan with the phone",
+  more: "Settings", close: "Close", quit: "Quit SquadTunes", duck: "Lower music while I speak", keep: "Remember the last 30 seconds", remote: "Phone remote", newkey: "New code, disconnect all phones", code: "Code to scan with the phone",
   remoteNote: "Scan with the phone's camera. The phone must be on the same home network. The code is secret: whoever scans it can control SquadTunes.", r_network: "This computer is not in a home network.", r_port: "The remote did not start. Another program may be using its place.",
   keysTitle: "Shortcut keys", keysNote: "Add a custom shortcut in your system's keyboard settings and paste one of these commands: sharing, a clip by number or name, stop, keep 30 seconds.",
   editor: "Edit clip", name: "Clip name", from: "Start", to: "End", listen: "Play it to me", quiet: "Stop", picture: "Picture from a file", frame: "Picture from this moment", noPicture: "No picture", save: "Save", cancel: "Cancel", before: "Move back", after: "Move forward", remove: "Delete", sure: "Press again to delete", edit: "Edit ",
@@ -179,7 +179,7 @@ function draw() {
   rows($("targets"), state.targets, "target", () => ""); $("noTargets").textContent = state.targets.length ? "" : words.noTargets;
   for (const b of $("clipwho").children) { b.textContent = words["who" + b.dataset.v]; b.setAttribute("aria-pressed", +b.dataset.v === state.clipWho); }
   for (const b of $("language").children) b.setAttribute("aria-pressed", (b.dataset.v === "1") === state.english);
-  for (const id of ["keep", "remote"]) { $(id).children[0].textContent = words[id]; $(id).setAttribute("aria-checked", state[id]); }
+  for (const id of ["duck", "keep", "remote"]) { $(id).children[0].textContent = words[id]; $(id).setAttribute("aria-checked", state[id]); }
   $("optionsTitle").textContent = words.more; $("editorTitle").textContent = words.editor; $("name").placeholder = words.name; $("name").setAttribute("aria-label", words.name);
   $("pictureText").textContent = words.picture; $("code").setAttribute("aria-label", words.code); $("code").hidden = $("newkey").hidden = !state.code.length;
   $("remoteNote").textContent = !state.remote ? "" : state.remoteProblem ? words["r_" + state.remoteProblem] : words.remoteNote;
@@ -325,7 +325,7 @@ $("everyone").onclick = () => act("who", "everyone"); $("friends").onclick = () 
 for (const b of $("clipwho").children) b.onclick = () => act("clipwho", b.dataset.v);
 for (const b of $("language").children) b.onclick = () => act("english", b.dataset.v);
 $("more").onclick = () => $("options").showModal(); $("close").onclick = () => $("options").close();
-for (const id of ["keep", "remote"]) $(id).onclick = () => act(id, state[id] ? 0 : 1);
+for (const id of ["duck", "keep", "remote"]) $(id).onclick = () => act(id, state[id] ? 0 : 1);
 $("newkey").onclick = () => act("newkey");
 $("quit").onclick = async () => { await act("quit"); clearTimeout(soon); stopped = true; $("options").close(); problem(words.closed); };
 const waiting = {};

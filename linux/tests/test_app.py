@@ -112,7 +112,7 @@ class Web(unittest.TestCase):
 
     def test_the_phone_does_less(self):
         c = self.board.put("", "x", SECOND)
-        for a in ("put", "face", "remove", "sound", "quit", "remote", "newkey", "target", "english", "keep", "clipwho", "clips", "move"):
+        for a in ("put", "face", "remove", "sound", "quit", "remote", "newkey", "target", "english", "keep", "clipwho", "clips", "move", "duck"):
             self.assertEqual(self.ask(self.phone, a, c["id"], "1")[0], 400, a)
         self.assertEqual(self.ask(self.phone, "state", body=b"123")[0], 413)
         s = self.ask(self.phone, "state")[1]
