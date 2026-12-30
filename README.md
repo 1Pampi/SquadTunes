@@ -8,6 +8,8 @@
 
 בוחרים תוכנה אחת או יותר במחשב, והחברים שומעים אותן בשיחה הקולית ב־Discord, ב־CS2 או בכל משחק אחר. חינמי ובקוד פתוח, ל־Windows, למק וללינוקס.
 
+**[האתר של SquadTunes](https://1pampi.github.io/SquadTunes/)**
+
 ## הורדה
 
 | מערכת | הורדה | מצב | הסבר |
@@ -115,6 +117,8 @@
 </div>
 
 ## English
+
+**[Website](https://1pampi.github.io/SquadTunes/en/)**
 
 Share the sound of one program with your friends through any voice chat, on Windows, Mac and Linux.
 
